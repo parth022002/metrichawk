@@ -1,0 +1,14 @@
+{
+  "events": [
+    {
+      "event_id": "11111111-1111-4111-8111-111111111111",
+      "event_name": "sign_up_completed",
+      "event_version": 1,
+      "occurred_at": "2026-11-15T10:00:00Z",
+      "anonymous_id": "anon_demo_01",
+      "event_properties": {"method": "email", "source": "local_demo"},
+      "context": {"sdk_version": "0.1.0", "platform": "web"},
+      "consent": {"analytics": true}
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+import uuid
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+
+from metrichawk.api.ai import router as ai_router
+from metrichawk.api.analytics import router as analytics_router
+from metrichawk.api.decisions import router as decisions_router
+from metrichawk.api.experiments import router as experiments_router
+from metrichawk.api.governance import router as governance_router
+from metrichawk.api.health import router as health_router
+from metrichawk.api.ingest import router as ingest_router
+from metrichawk.api.instrumentation import router as instrumentation_router
+from metrichawk.api.keys import router as keys_router
+from metrichawk.api.metrics import router as metrics_router
+from metrichawk.api.products import router as products_router
+from metrichawk.api.workspace import router as workspace_router
+from metrichawk.core.config import get_settings
+
+settings = get_settings()
+app = FastAPI(
+    title="MetricHawk API",
+    version="0.2.0",
+    description="MetricHawk Product Intelligence Platform API — analytics, statistical integrity & governance.",
+    docs_url="/docs" if settings.api_docs_enabled and settings.environment == "development" else None,
+    redoc_url=None,
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_origin_regex=settings.cors_origin_regex,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Workspace-Id", "X-Product-Id", "Idempotency-Key"],
+)
+
+
+@app.middleware("http")
+async def security_and_request_id_middleware(request: Request, call_next):
+    request_id = request.headers.get("X-Request-Id") or str(uuid.uuid4())
+    response = await call_next(request)
+    response.headers["X-Request-Id"] = request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+app.include_router(health_router)
+app.include_router(ingest_router)
+app.include_router(products_router)
+app.include_router(instrumentation_router)
+app.include_router(keys_router)
+app.include_router(workspace_router)
+app.include_router(metrics_router)
+app.include_router(analytics_router)
+app.include_router(experiments_router)
+app.include_router(decisions_router)
+app.include_router(ai_router)
+app.include_router(governance_router)
+
+
+@app.get("/")
+def root():
+    return {"service": "MetricHawk API", "version": "0.2.0", "status": "active"}

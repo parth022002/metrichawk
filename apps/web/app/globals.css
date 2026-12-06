@@ -1,0 +1,91 @@
+@import "./brand-tokens.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-inter), var(--mh-font-sans);
+}
+
+body {
+  margin: 0;
+  background: var(--mh-canvas);
+  color: var(--mh-text);
+  font-family: var(--font-inter), var(--mh-font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+code,
+pre,
+kbd,
+samp,
+.font-mono {
+  font-family: var(--font-jetbrains-mono), var(--mh-font-mono);
+}
+
+a {
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+::selection {
+  background: rgba(2, 105, 215, 0.16);
+  color: var(--mh-brand-950);
+}
+
+.surface-card {
+  border: 1px solid var(--mh-border);
+  border-radius: var(--mh-radius-card);
+  background: var(--mh-surface);
+  box-shadow: var(--mh-shadow-sm);
+}
+
+.surface-raised {
+  border: 1px solid var(--mh-border);
+  border-radius: var(--mh-radius-card);
+  background: var(--mh-surface);
+  box-shadow: var(--mh-shadow-md);
+}
+
+.brand-gradient {
+  background: var(--mh-gradient-brand);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.cohort-incomplete-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #f2f4f7,
+    #f2f4f7 6px,
+    #e4e7ec 6px,
+    #e4e7ec 7px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

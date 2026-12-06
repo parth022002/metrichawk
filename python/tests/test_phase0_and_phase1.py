@@ -1,0 +1,193 @@
+"""Automated verification suite for Phase 0 (Baseline Contracts, Brand/Asset Setup,
+Hosting Config, Security Invariants) and Phase 1 (Marketing + Workspace Routes & UI Tokens).
+"""
+
+import json
+import pathlib
+import re
+import struct
+
+import pytest
+
+from metrichawk.api.instrumentation import _validate_schema_privacy
+from metrichawk.core.config import Settings
+from metrichawk.events.schemas import EventEnvelope
+from metrichawk.metrics.contracts import MetricContractDraft
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+WEB_ROOT = REPO_ROOT / "apps" / "web"
+PUBLIC_ROOT = WEB_ROOT / "public"
+BRAND_PUBLIC = PUBLIC_ROOT / "brand"
+BRAND_DOCS = REPO_ROOT / "docs" / "brand"
+CONTRACTS_ROOT = REPO_ROOT / "packages" / "contracts"
+
+
+# ---------------------------------------------------------------------------
+# Phase 0 Verification Tests
+# ---------------------------------------------------------------------------
+
+
+def test_phase0_brand_assets_and_multisize_favicon():
+    required_pngs = [
+        BRAND_PUBLIC / "metrichawk-logo.png",
+        BRAND_PUBLIC / "metrichawk-mark.png",
+        BRAND_PUBLIC / "metrichawk-favicon.png",
+        BRAND_PUBLIC / "favicon-16x16.png",
+        BRAND_PUBLIC / "favicon-32x32.png",
+        BRAND_PUBLIC / "favicon-48x48.png",
+        BRAND_PUBLIC / "apple-touch-icon.png",
+        PUBLIC_ROOT / "apple-touch-icon.png",
+    ]
+    for path in required_pngs:
+        assert path.exists(), f"Missing PNG asset: {path}"
+        data = path.read_bytes()
+        assert data.startswith(b"\x89PNG\r\n\x1a\n"), f"Invalid PNG header in {path}"
+
+    for ico_path in (PUBLIC_ROOT / "favicon.ico", BRAND_PUBLIC / "favicon.ico"):
+        assert ico_path.exists(), f"Missing ICO asset: {ico_path}"
+        ico_bytes = ico_path.read_bytes()
+        reserved, kind, count = struct.unpack("<HHH", ico_bytes[:6])
+        assert (reserved, kind) == (0, 1)
+        assert count == 3  # 16x16, 32x32, 48x48
+
+
+def test_phase0_docs_brand_and_tokens_synchronized():
+    assert (BRAND_DOCS / "MetricHawk_Brand_Guidelines_v1.0.docx").exists()
+    css_docs = (BRAND_DOCS / "brand-tokens.css").read_text(encoding="utf-8")
+    css_app = (WEB_ROOT / "app" / "brand-tokens.css").read_text(encoding="utf-8")
+    assert css_docs == css_app
+
+    json_docs = json.loads((BRAND_DOCS / "brand-tokens.json").read_text(encoding="utf-8"))
+    json_pkg = json.loads((CONTRACTS_ROOT / "metrichawk-brand-tokens.json").read_text(encoding="utf-8"))
+    assert json_docs == json_pkg
+    assert json_pkg["brand"]["navy950"] == "#060F23"
+    assert json_pkg["brand"]["blue600"] == "#0269D7"
+    assert json_pkg["brand"]["violet600"] == "#4740D9"
+
+
+def test_phase0_contracts_and_saas_baseline_schemas_pass_privacy_gates():
+    envelope_schema = json.loads(
+        (CONTRACTS_ROOT / "schemas" / "event-envelope.v1.schema.json").read_text(encoding="utf-8")
+    )
+    assert envelope_schema["type"] == "object"
+
+    baseline = json.loads(
+        (CONTRACTS_ROOT / "schemas" / "saas-baseline-contracts.v1.json").read_text(encoding="utf-8")
+    )
+    assert len(baseline["events"]) >= 12
+    assert len(baseline["metric_contracts"]) == 4
+
+    for item in baseline["events"]:
+        _validate_schema_privacy(item["event_properties_schema"])
+        # Construct synthetic valid envelope per event name to verify envelope gate
+        EventEnvelope(
+            event_id=f"evt_{item['event_name']}_1",
+            event_name=item["event_name"],
+            event_version=item["version"],
+            occurred_at="2026-12-06T00:00:00Z",
+            user_id="usr_anon_01",
+            event_properties={},
+            context={"sdk_version": "0.2.0", "platform": "web"},
+            consent={"analytics": True},
+        )
+
+    for contract in baseline["metric_contracts"]:
+        parsed = MetricContractDraft(**contract)
+        assert parsed.timezone == "UTC"
+
+
+def test_phase0_vercel_no_custom_domain_and_security_config():
+    vercel_cfg = json.loads((WEB_ROOT / "vercel.json").read_text(encoding="utf-8"))
+    assert vercel_cfg["framework"] == "nextjs"
+    header_keys = {h["key"] for rule in vercel_cfg["headers"] for h in rule["headers"]}
+    assert {"X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy"} <= header_keys
+
+    settings = Settings(environment="development")
+    pattern = re.compile(settings.cors_origin_regex or "")
+    assert pattern.match("https://metrichawk.vercel.app")
+    assert pattern.match("https://metrichawk-git-main-parth.vercel.app")
+    assert not pattern.match("https://evil.vercel.app")
+    assert not pattern.match("https://evil.com")
+
+    with pytest.raises(ValueError, match="DEMO_AUTH_ENABLED"):
+        Settings(environment="production", demo_auth_enabled=True)
+
+
+def test_phase0_env_examples_contain_no_live_secrets():
+    py_example = (REPO_ROOT / "python" / ".env.example").read_text(encoding="utf-8")
+    web_example = (WEB_ROOT / ".env.example").read_text(encoding="utf-8")
+    for forbidden_prefix in ("sk-or-v1-", "gsk_", "npg_", "gQAAAAAAA"):
+        assert forbidden_prefix not in py_example
+        assert forbidden_prefix not in web_example
+    assert (REPO_ROOT / "python" / "alembic" / "versions" / "0001_initial_schema.py").exists()
+
+
+# ---------------------------------------------------------------------------
+# Phase 1 Verification Tests
+# ---------------------------------------------------------------------------
+
+
+def test_phase1_all_marketing_and_workspace_routes_exist():
+    expected_routes = [
+        "",  # /
+        "platform",
+        "platform/event-quality",
+        "platform/metric-registry",
+        "platform/experiment-integrity",
+        "integrations",
+        "security",
+        "docs",
+        "pricing",
+        "sign-in",
+        "app",
+        "app/products",
+        "app/team",
+        "app/integrations",
+        "app/keys",
+        "app/events/dictionary",
+        "app/events/quality",
+        "app/metrics",
+        "app/analytics/health",
+        "app/analytics/funnels",
+        "app/analytics/cohorts",
+        "app/analytics/adoption",
+        "app/experiments",
+        "app/experiments/preflight",
+        "app/experiments/results",
+        "app/decisions",
+        "app/governance",
+    ]
+    for route in expected_routes:
+        page_file = WEB_ROOT / "app" / route / "page.tsx" if route else WEB_ROOT / "app" / "page.tsx"
+        assert page_file.exists(), f"Missing Phase 1 route page: {page_file}"
+
+
+def test_phase1_layout_icons_and_brand_tokens_wired():
+    layout_src = (WEB_ROOT / "app" / "layout.tsx").read_text(encoding="utf-8")
+    assert "/favicon.ico" in layout_src
+    assert "/apple-touch-icon.png" in layout_src
+    assert "/brand/metrichawk-favicon.png" in layout_src
+    assert "WorkspaceProvider" in layout_src
+
+    css_app = (WEB_ROOT / "app" / "brand-tokens.css").read_text(encoding="utf-8")
+    for token in (
+        "--mh-brand-950: #060F23;",
+        "--mh-blue-700: #0753BE;",
+        "--mh-blue-600: #0269D7;",
+        "--mh-blue-500: #078CF2;",
+        "--mh-violet-700: #392AA2;",
+        "--mh-violet-600: #4740D9;",
+        "--mh-canvas: #F7F9FC;",
+        "--mh-surface: #FFFFFF;",
+    ):
+        assert token in css_app
+
+
+def test_phase1_repo_has_zero_foreign_project_contamination():
+    forbidden = ("talentforge", "productpulse", "resume_uploaded", "resume_parsed")
+    for root_dir in (WEB_ROOT / "app", WEB_ROOT / "components", REPO_ROOT / "python" / "metrichawk", CONTRACTS_ROOT):
+        for file_path in root_dir.rglob("*"):
+            if file_path.is_file() and file_path.suffix in {".ts", ".tsx", ".py", ".json", ".css"}:
+                text = file_path.read_text(encoding="utf-8", errors="ignore").lower()
+                for word in forbidden:
+                    assert word not in text, f"Forbidden token '{word}' found in {file_path}"

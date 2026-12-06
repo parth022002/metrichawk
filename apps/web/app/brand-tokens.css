@@ -1,0 +1,90 @@
+/* MetricHawk brand tokens v1.0
+   Derived from the approved MetricHawk logo and favicon.
+   Light theme is the primary product theme.
+*/
+
+:root {
+  color-scheme: light;
+  --mh-brand-950: #060F23;
+  --mh-brand-900: #061125;
+  --mh-brand-800: #071F42;
+  --mh-blue-700: #0753BE;
+  --mh-blue-600: #0269D7;
+  --mh-blue-500: #078CF2;
+  --mh-indigo-700: #1F3EA7;
+  --mh-violet-700: #392AA2;
+  --mh-violet-600: #4740D9;
+  --mh-gradient-brand: linear-gradient(110deg, #078CF2 0%, #0269D7 35%, #1F3EA7 68%, #4740D9 100%);
+
+  --mh-neutral-950: #101828;
+  --mh-neutral-800: #344054;
+  --mh-neutral-700: #475467;
+  --mh-neutral-600: #667085;
+  --mh-neutral-500: #98A2B3;
+  --mh-neutral-300: #D0D5DD;
+  --mh-neutral-200: #E4E7EC;
+  --mh-neutral-100: #F2F4F7;
+  --mh-canvas: #F7F9FC;
+  --mh-surface: #FFFFFF;
+  --mh-text: #101828;
+  --mh-text-muted: #667085;
+  --mh-border: #E4E7EC;
+
+  --mh-success: #15803D;
+  --mh-success-bg: #ECFDF3;
+  --mh-warning: #B54708;
+  --mh-warning-bg: #FFFAEB;
+  --mh-danger: #B42318;
+  --mh-danger-bg: #FEF3F2;
+  --mh-info: #175CD3;
+  --mh-info-bg: #EFF8FF;
+
+  --mh-font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mh-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --mh-font-size-body: 14px;
+  --mh-line-height-body: 1.55;
+
+  --mh-space-1: 4px;
+  --mh-space-2: 8px;
+  --mh-space-3: 12px;
+  --mh-space-4: 16px;
+  --mh-space-5: 20px;
+  --mh-space-6: 24px;
+  --mh-space-8: 32px;
+  --mh-space-10: 40px;
+  --mh-space-12: 48px;
+
+  --mh-radius-sm: 6px;
+  --mh-radius-control: 8px;
+  --mh-radius-card: 12px;
+  --mh-radius-xl: 16px;
+  --mh-radius-pill: 999px;
+  --mh-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --mh-shadow-md: 0 8px 24px rgba(16, 24, 40, 0.10);
+}
+
+/* Optional dark theme. Do not use the current full wordmark on dark surfaces. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --mh-canvas: #060F23;
+  --mh-surface: #0C1830;
+  --mh-text: #F2F4F7;
+  --mh-text-muted: #B7C4D6;
+  --mh-border: #253957;
+  --mh-neutral-100: #14223A;
+  --mh-neutral-200: #253957;
+  --mh-neutral-600: #B7C4D6;
+  --mh-neutral-800: #E4E7EC;
+  --mh-neutral-950: #F8FAFC;
+}
+
+html { font-family: var(--mh-font-sans); }
+body {
+  color: var(--mh-text);
+  background: var(--mh-canvas);
+  font-size: var(--mh-font-size-body);
+  line-height: var(--mh-line-height-body);
+  font-variant-numeric: tabular-nums;
+}
+code, pre, kbd, samp { font-family: var(--mh-font-mono); }
+:focus-visible { outline: 2px solid var(--mh-blue-500); outline-offset: 2px; }

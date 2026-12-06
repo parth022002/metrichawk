@@ -1,0 +1,21 @@
+{
+  "name": "metrichawk-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "packages/sdk"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace @metrichawk/web",
+    "build:web": "npm run build --workspace @metrichawk/web",
+    "lint:web": "npm run lint --workspace @metrichawk/web",
+    "typecheck:web": "npm run typecheck --workspace @metrichawk/web",
+    "build:sdk": "npm run build --workspace @metrichawk/sdk",
+    "test:sdk": "npm test --workspace @metrichawk/sdk",
+    "typecheck:sdk": "npm run typecheck --workspace @metrichawk/sdk"
+  },
+  "dependencies": {
+    "metrichawk-monorepo": "file:"
+  }
+}

@@ -1,0 +1,208 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3200" height="1800" viewBox="0 0 3200 1800">
+<defs>
+ <linearGradient id="brand" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#078CF2"/><stop offset="40%" stop-color="#0269D7"/><stop offset="72%" stop-color="#1F3EA7"/><stop offset="100%" stop-color="#4740D9"/></linearGradient>
+ <linearGradient id="deep" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#071F42"/><stop offset="100%" stop-color="#1F3EA7"/></linearGradient>
+ <linearGradient id="pale" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#EEF4FF"/></linearGradient>
+ <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%"><feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#19355F" flood-opacity="0.09"/></filter>
+ <marker id="arrowBlue" markerWidth="12" markerHeight="12" refX="8" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 Z" fill="#0269D7"/></marker>
+ <marker id="arrowViolet" markerWidth="12" markerHeight="12" refX="8" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 Z" fill="#4740D9"/></marker>
+</defs>
+<rect width="3200" height="1800" fill="#F7F9FC"/>
+<rect x="0" y="0" width="3200" height="185" rx="0" fill="#060F23" stroke="#060F23" stroke-width="0"/>
+<path d="M70 104 C88 42 156 28 202 62 C171 52 133 58 110 82 C139 71 172 77 190 100 C162 92 132 104 113 130 C95 149 83 147 70 140" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M92 139 C119 122 150 110 183 110" fill="none" stroke="#078CF2" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="106" y="126" width="18" height="29" rx="4" fill="#078CF2" stroke="#078CF2" stroke-width="0"/>
+<rect x="132" y="111" width="18" height="44" rx="4" fill="url(#brand)" stroke="url(#brand)" stroke-width="0"/>
+<rect x="158" y="94" width="18" height="61" rx="4" fill="#4740D9" stroke="#4740D9" stroke-width="0"/>
+<text x="228" y="92" font-family="Inter, Arial, sans-serif" font-size="52" font-weight="800" fill="#FFFFFF" text-anchor="start" letter-spacing="0">MetricHawk</text>
+<text x="231" y="126" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#BBD3FF" text-anchor="start" letter-spacing="2">PRODUCT INTELLIGENCE PLATFORM</text>
+<line x1="610" y1="35" x2="610" y2="150" stroke="#27446E" stroke-width="3" stroke-linecap="round"/>
+<text x="660" y="82" font-family="Inter, Arial, sans-serif" font-size="51" font-weight="800" fill="#FFFFFF" text-anchor="start" letter-spacing="0">TARGET MVP PROJECT ARCHITECTURE</text>
+<text x="663" y="125" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="450" fill="#C7D5EA" text-anchor="start" letter-spacing="0">Logical component and data-flow view • proposed stack, not proof of deployed infrastructure.</text>
+<rect x="2560" y="46" width="555" height="54" rx="27.0" fill="#152B4D" stroke="#2D4A7A" stroke-width="1"/>
+<text x="2837.5" y="79.12" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="0">PRODUCT ANALYTICS &amp; EXPERIMENT INTEGRITY</text>
+<text x="3115" y="132" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600" fill="#A8C6FF" text-anchor="end" letter-spacing="0">Measure What Matters. Trust What You Learn.</text>
+<rect x="70" y="235" width="510" height="455" rx="24" fill="#FFFFFF" stroke="#D8E1F0" stroke-width="2" filter="url(#shadow)"/>
+<rect x="70" y="235" width="510" height="68" rx="22" fill="url(#deep)" stroke="url(#deep)" stroke-width="0"/>
+<text x="100" y="279" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="800" fill="#FFFFFF" text-anchor="start" letter-spacing="0">HOST PRODUCT &amp; EVENT SOURCES</text>
+<rect x="96" y="326" width="456" height="40" rx="20.0" fill="#EEF3FF" stroke="none" stroke-width="1"/>
+<text x="324.0" y="351.44" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#1F3EA7" text-anchor="middle" letter-spacing="0">TalentForge if audit passes • else demo SaaS</text>
+<text x="100" y="406" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="800" fill="#0269D7" text-anchor="start" letter-spacing="0">HOST APPLICATION</text>
+<text x="100" y="441" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="500" fill="#101828" text-anchor="start"><tspan x="100" dy="0.0">Owns product UX and business transactions.</tspan><tspan x="100" dy="24.7">Emits only approved, allow-listed events.</tspan></text>
+<line x1="98" y1="483" x2="552" y2="483" stroke="#E3EAF5" stroke-width="2" stroke-linecap="round"/>
+<text x="100" y="519" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="800" fill="#0269D7" text-anchor="start" letter-spacing="0">TYPED TYPESCRIPT SDK</text>
+<text x="100" y="554" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="500" fill="#101828" text-anchor="start"><tspan x="100" dy="0.0">Explicit event calls • pseudonymous IDs</tspan><tspan x="100" dy="22.5">Consent / collection state • batching</tspan><tspan x="100" dy="22.5">Retry and flush • no auto-capture or raw content</tspan></text>
+<rect x="98" y="627" width="454" height="38" rx="19.0" fill="#E8F5FF" stroke="none" stroke-width="1"/>
+<text x="325.0" y="651.1" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#175CD3" text-anchor="middle" letter-spacing="0">Host validates notice / collection permission</text>
+<rect x="660" y="235" width="620" height="455" rx="24" fill="#FFFFFF" stroke="#D8E1F0" stroke-width="2" filter="url(#shadow)"/>
+<rect x="660" y="235" width="620" height="68" rx="22" fill="url(#brand)" stroke="url(#brand)" stroke-width="0"/>
+<text x="688" y="279" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#FFFFFF" text-anchor="start" letter-spacing="0">COLLECTION &amp; API LAYER</text>
+<text x="690" y="347" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">FASTAPI • PYTHON 3.12+ • PYDANTIC</text>
+<text x="690" y="379" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="500" fill="#667085" text-anchor="start" letter-spacing="0">Long-running web service on Render</text>
+<rect x="684" y="423" width="188" height="34" rx="17.0" fill="#EEF3FF" stroke="none" stroke-width="1"/>
+<text x="778.0" y="444.76" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#1F3EA7" text-anchor="middle" letter-spacing="0">INGESTION AUTH</text>
+<text x="890" y="447" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="500" fill="#101828" text-anchor="start" letter-spacing="0">Environment-scoped write key; ingestion only.</text>
+<rect x="684" y="473" width="188" height="34" rx="17.0" fill="#EEF3FF" stroke="none" stroke-width="1"/>
+<text x="778.0" y="494.76" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#1F3EA7" text-anchor="middle" letter-spacing="0">VALIDATION</text>
+<text x="890" y="497" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="500" fill="#101828" text-anchor="start" letter-spacing="0">Approved event/schema version; allow-listed fields.</text>
+<rect x="684" y="523" width="188" height="34" rx="17.0" fill="#EEF3FF" stroke="none" stroke-width="1"/>
+<text x="778.0" y="544.76" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#1F3EA7" text-anchor="middle" letter-spacing="0">SAFETY</text>
+<text x="890" y="547" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="500" fill="#101828" text-anchor="start" letter-spacing="0">TLS • payload limits • rate limits • PII screening.</text>
+<rect x="684" y="573" width="188" height="34" rx="17.0" fill="#EEF3FF" stroke="none" stroke-width="1"/>
+<text x="778.0" y="594.76" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#1F3EA7" text-anchor="middle" letter-spacing="0">INTEGRITY</text>
+<text x="890" y="597" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="500" fill="#101828" text-anchor="start" letter-spacing="0">Idempotency • per-event accept / reject result.</text>
+<rect x="684" y="623" width="188" height="34" rx="17.0" fill="#EEF3FF" stroke="none" stroke-width="1"/>
+<text x="778.0" y="644.76" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#1F3EA7" text-anchor="middle" letter-spacing="0">QUERY &amp; GOVERNANCE</text>
+<text x="890" y="647" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="500" fill="#101828" text-anchor="start" letter-spacing="0">JWT-authenticated reads / writes; RBAC and scope.</text>
+<rect x="1360" y="235" width="670" height="455" rx="24" fill="#FFFFFF" stroke="#D8E1F0" stroke-width="2" filter="url(#shadow)"/>
+<rect x="1360" y="235" width="670" height="68" rx="22" fill="url(#deep)" stroke="url(#deep)" stroke-width="0"/>
+<text x="1388" y="279" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#FFFFFF" text-anchor="start" letter-spacing="0">SYSTEM OF RECORD</text>
+<text x="1390" y="350" font-family="Inter, Arial, sans-serif" font-size="28" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">NEON POSTGRESQL</text>
+<text x="1390" y="381" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="500" fill="#667085" text-anchor="start" letter-spacing="0">Source of truth at MVP scale</text>
+<rect x="1386" y="419" width="292" height="101" rx="15" fill="#F5F8FE" stroke="#D9E3F2" stroke-width="1"/>
+<text x="1401" y="448" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">IDENTITY &amp; TENANCY</text>
+<text x="1401" y="476" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="500" fill="#101828" text-anchor="start"><tspan x="1401" dy="0.0">Workspaces • products • environments</tspan><tspan x="1401" dy="18.6">Memberships • roles • key verifiers</tspan></text>
+<rect x="1702" y="419" width="292" height="101" rx="15" fill="#F5F8FE" stroke="#D9E3F2" stroke-width="1"/>
+<text x="1717" y="448" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">MEASUREMENT</text>
+<text x="1717" y="476" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="500" fill="#101828" text-anchor="start"><tspan x="1717" dy="0.0">Approved event schemas • raw events</tspan><tspan x="1717" dy="18.6">Metric contracts and versions</tspan></text>
+<rect x="1386" y="539" width="292" height="101" rx="15" fill="#F5F8FE" stroke="#D9E3F2" stroke-width="1"/>
+<text x="1401" y="568" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">EXPERIMENTS &amp; EVIDENCE</text>
+<text x="1401" y="596" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="500" fill="#101828" text-anchor="start"><tspan x="1401" dy="0.0">Plans • assignment • exposure • outcomes</tspan><tspan x="1401" dy="18.6">Analysis results • decision records</tspan></text>
+<rect x="1702" y="539" width="292" height="101" rx="15" fill="#F5F8FE" stroke="#D9E3F2" stroke-width="1"/>
+<text x="1717" y="568" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">GOVERNANCE &amp; JOBS</text>
+<text x="1717" y="596" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="500" fill="#101828" text-anchor="start"><tspan x="1717" dy="0.0">Audit events • DB-backed job queue</tspan><tspan x="1717" dy="18.6">Retention / deletion / export metadata</tspan></text>
+<rect x="1385" y="651" width="620" height="30" rx="15.0" fill="#EAF3FF" stroke="none" stroke-width="1"/>
+<text x="1695.0" y="670.76" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#175CD3" text-anchor="middle" letter-spacing="0">Accepted raw events are append-only; derived metrics are reproducible.</text>
+<rect x="2110" y="235" width="1020" height="455" rx="24" fill="#FFFFFF" stroke="#D8E1F0" stroke-width="2" filter="url(#shadow)"/>
+<rect x="2110" y="235" width="1020" height="68" rx="22" fill="url(#brand)" stroke="url(#brand)" stroke-width="0"/>
+<text x="2138" y="279" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#FFFFFF" text-anchor="start" letter-spacing="0">APPLICATION EXPERIENCE &amp; IDENTITY</text>
+<rect x="2134" y="329" width="430" height="300" rx="18" fill="#F5F8FE" stroke="#D9E3F2" stroke-width="1"/>
+<text x="2158" y="367" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">NEXT.JS APP ROUTER + TYPESCRIPT</text>
+<text x="2158" y="401" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="500" fill="#667085" text-anchor="start" letter-spacing="0">Hosted on Vercel</text>
+<text x="2158" y="445" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="500" fill="#101828" text-anchor="start"><tspan x="2158" dy="0.0">Workspace Overview</tspan><tspan x="2158" dy="25.2">Instrumentation: Integration / Event Quality</tspan><tspan x="2158" dy="25.2">Measurement: Metrics / Product Health / Funnels</tspan><tspan x="2158" dy="25.2">Experimentation: Plan / Preflight / Results</tspan><tspan x="2158" dy="25.2">Governance: Decisions / Audit / Retention</tspan></text>
+<rect x="2590" y="329" width="510" height="300" rx="18" fill="#F7F6FF" stroke="#D8D4F4" stroke-width="1"/>
+<text x="2615" y="367" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="800" fill="#4740D9" text-anchor="start" letter-spacing="0">CLERK OR OIDC-COMPATIBLE AUTH</text>
+<text x="2615" y="409" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="500" fill="#101828" text-anchor="start"><tspan x="2615" dy="0.0">Server verifies JWT signature, issuer, audience</tspan><tspan x="2615" dy="24.6">and expiry; workspace roles are MetricHawk-owned.</tspan><tspan x="2615" dy="24.6">Roles: Owner • Admin • Analyst • Read-only</tspan><tspan x="2615" dy="24.6">Every resource is scoped to workspace / product /</tspan><tspan x="2615" dy="24.6">environment; privileged actions are audited.</tspan></text>
+<rect x="2135" y="649" width="965" height="30" rx="15.0" fill="#EEF3FF" stroke="none" stroke-width="1"/>
+<text x="2617.5" y="668.76" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#1F3EA7" text-anchor="middle" letter-spacing="0">Persistent context: workspace • product • environment • timezone • date range • filters</text>
+<path d="M588 470 L642 470" fill="none" stroke="#0269D7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowBlue)"/>
+<path d="M1288 470 L1342 470" fill="none" stroke="#0269D7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowBlue)"/>
+<path d="M2090 658 L2090 728 L1288 728 L1288 658" fill="none" stroke="#4740D9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowViolet)"/>
+<text x="1690" y="718" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#4740D9" text-anchor="middle" letter-spacing="0">AUTHENTICATED API QUERY / COMMAND • RESPONSE VIA API</text>
+<rect x="70" y="770" width="1050" height="455" rx="24" fill="#FFFFFF" stroke="#D8E1F0" stroke-width="2" filter="url(#shadow)"/>
+<rect x="70" y="770" width="1050" height="66" rx="22" fill="url(#deep)" stroke="url(#deep)" stroke-width="0"/>
+<text x="98" y="814" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="800" fill="#FFFFFF" text-anchor="start" letter-spacing="0">BACKGROUND WORKER • PYTHON ON RENDER</text>
+<text x="100" y="871" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="500" fill="#667085" text-anchor="start" letter-spacing="0">DB-backed jobs with immutable scope, leases, bounded retries and dead-letter state</text>
+<rect x="95" y="920" width="480" height="112" rx="15" fill="#F5F8FE" stroke="#D9E3F2" stroke-width="1"/>
+<text x="112" y="951" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">EVENT QUALITY</text>
+<text x="112" y="982" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="500" fill="#101828" text-anchor="start"><tspan x="112" dy="0.0">Schema / property diagnostics</tspan><tspan x="112" dy="20.0">Missing, duplicate, late, unknown</tspan></text>
+<rect x="600" y="920" width="480" height="112" rx="15" fill="#F5F8FE" stroke="#D9E3F2" stroke-width="1"/>
+<text x="617" y="951" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">METRIC RUNS</text>
+<text x="617" y="982" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="500" fill="#101828" text-anchor="start"><tspan x="617" dy="0.0">Canonical SQL / Python definitions</tspan><tspan x="617" dy="20.0">Funnels • cohorts • retention • adoption</tspan></text>
+<rect x="95" y="1055" width="480" height="112" rx="15" fill="#F5F8FE" stroke="#D9E3F2" stroke-width="1"/>
+<text x="112" y="1086" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">EXPERIMENT ANALYSIS</text>
+<text x="112" y="1117" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="500" fill="#101828" text-anchor="start"><tspan x="112" dy="0.0">Assignment vs exposure • A/A • SRM</tspan><tspan x="112" dy="20.0">SciPy / Statsmodels • fixed horizon</tspan></text>
+<rect x="600" y="1055" width="480" height="112" rx="15" fill="#F5F8FE" stroke="#D9E3F2" stroke-width="1"/>
+<text x="617" y="1086" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">GOVERNANCE JOBS</text>
+<text x="617" y="1117" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="500" fill="#101828" text-anchor="start"><tspan x="617" dy="0.0">Reprocessing • export • retention</tspan><tspan x="617" dy="20.0">Deletion • safe replay / idempotency</tspan></text>
+<rect x="1200" y="770" width="970" height="455" rx="24" fill="#FFFFFF" stroke="#D8E1F0" stroke-width="2" filter="url(#shadow)"/>
+<rect x="1200" y="770" width="970" height="66" rx="22" fill="url(#brand)" stroke="url(#brand)" stroke-width="0"/>
+<text x="1228" y="814" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="800" fill="#FFFFFF" text-anchor="start" letter-spacing="0">MODULAR DOMAIN SERVICES</text>
+<rect x="1222" y="875" width="440" height="65" rx="14" fill="#F7F6FF" stroke="#DFDAF7" stroke-width="1"/>
+<text x="1236" y="901" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#4740D9" text-anchor="start" letter-spacing="0">INGESTION</text>
+<text x="1236" y="924" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#101828" text-anchor="start" letter-spacing="0">Keys • contracts • idempotency</text>
+<rect x="1692" y="875" width="440" height="65" rx="14" fill="#F7F6FF" stroke="#DFDAF7" stroke-width="1"/>
+<text x="1706" y="901" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#4740D9" text-anchor="start" letter-spacing="0">QUALITY</text>
+<text x="1706" y="924" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#101828" text-anchor="start" letter-spacing="0">Health diagnostics • alert states</text>
+<rect x="1222" y="957" width="440" height="65" rx="14" fill="#F7F6FF" stroke="#DFDAF7" stroke-width="1"/>
+<text x="1236" y="983" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#4740D9" text-anchor="start" letter-spacing="0">METRICS</text>
+<text x="1236" y="1006" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#101828" text-anchor="start" letter-spacing="0">Versioned KPI contracts • runs</text>
+<rect x="1692" y="957" width="440" height="65" rx="14" fill="#F7F6FF" stroke="#DFDAF7" stroke-width="1"/>
+<text x="1706" y="983" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#4740D9" text-anchor="start" letter-spacing="0">ANALYTICS</text>
+<text x="1706" y="1006" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#101828" text-anchor="start" letter-spacing="0">Activation • funnels • cohorts • adoption</text>
+<rect x="1222" y="1039" width="440" height="65" rx="14" fill="#F7F6FF" stroke="#DFDAF7" stroke-width="1"/>
+<text x="1236" y="1065" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#4740D9" text-anchor="start" letter-spacing="0">EXPERIMENTS</text>
+<text x="1236" y="1088" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#101828" text-anchor="start" letter-spacing="0">Plans • assignments • exposure • statistics</text>
+<rect x="1692" y="1039" width="440" height="65" rx="14" fill="#F7F6FF" stroke="#DFDAF7" stroke-width="1"/>
+<text x="1706" y="1065" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#4740D9" text-anchor="start" letter-spacing="0">DECISIONS</text>
+<text x="1706" y="1088" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#101828" text-anchor="start" letter-spacing="0">Evidence record • owner • follow-up</text>
+<rect x="1222" y="1121" width="440" height="65" rx="14" fill="#F7F6FF" stroke="#DFDAF7" stroke-width="1"/>
+<text x="1236" y="1147" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#4740D9" text-anchor="start" letter-spacing="0">GOVERNANCE</text>
+<text x="1236" y="1170" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#101828" text-anchor="start" letter-spacing="0">RBAC • audit • retention • deletion</text>
+<rect x="1222" y="1165" width="910" height="30" rx="15.0" fill="#F1EEFF" stroke="none" stroke-width="1"/>
+<text x="1677.0" y="1184.76" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#4740D9" text-anchor="middle" letter-spacing="0">One modular application • no microservice fleet in the MVP</text>
+<rect x="2280" y="770" width="850" height="455" rx="24" fill="#FFFFFF" stroke="#D8E1F0" stroke-width="2" filter="url(#shadow)"/>
+<rect x="2280" y="770" width="850" height="66" rx="22" fill="url(#deep)" stroke="url(#deep)" stroke-width="0"/>
+<text x="2308" y="814" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="800" fill="#FFFFFF" text-anchor="start" letter-spacing="0">AI EXPLANATION ADAPTER</text>
+<rect x="2305" y="860" width="800" height="35" rx="17.5" fill="#EEF3FF" stroke="none" stroke-width="1"/>
+<text x="2705.0" y="882.6" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#1F3EA7" text-anchor="middle" letter-spacing="0">Provider-agnostic LLM • structured outputs only</text>
+<text x="2312" y="925" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="500" fill="#101828" text-anchor="start"><tspan x="2312" dy="0.0">INPUT: approved aggregate metric / experiment result objects,</tspan><tspan x="2312" dy="24.3">filters, period, sample counts, caveats and user question.</tspan><tspan x="2312" dy="24.3"></tspan><tspan x="2312" dy="24.3">OUTPUT: plain-language explanation, diagnostic questions,</tspan><tspan x="2312" dy="24.3">draft decision brief and references to stored result IDs.</tspan></text>
+<rect x="2305" y="1095" width="800" height="94" rx="15" fill="#FEF3F2" stroke="#F3C3C3" stroke-width="1"/>
+<text x="2324" y="1126" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="800" fill="#B42318" text-anchor="start" letter-spacing="0">HARD BOUNDARY</text>
+<text x="2324" y="1156" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#101828" text-anchor="start"><tspan x="2324" dy="0.0">No raw event stream / identifiers • no arbitrary SQL</tspan><tspan x="2324" dy="19.2">No autonomous winner selection or production rollout.</tspan></text>
+<path d="M1490 702 L1490 745 L595.0 745 L595.0 765" fill="none" stroke="#0269D7" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowBlue)"/>
+<text x="1250" y="735" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#0269D7" text-anchor="start" letter-spacing="0">JOB QUEUE / RESULTS</text>
+<path d="M2170 980 L2260 980" fill="none" stroke="#4740D9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowViolet)"/>
+<text x="2255" y="958" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#4740D9" text-anchor="end" letter-spacing="0">VALIDATED RESULT OBJECTS ONLY</text>
+<rect x="70" y="1270" width="3060" height="230" rx="22" fill="#EAF0FA" stroke="#D1DCEF" stroke-width="2"/>
+<rect x="95" y="1290" width="340" height="47" rx="23.5" fill="url(#deep)" stroke="none" stroke-width="1"/>
+<text x="265.0" y="1319.28" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="0">CROSS-CUTTING CONTROLS</text>
+<rect x="95" y="1352" width="950" height="60" rx="13" fill="#FFFFFF" stroke="#D6E0F0" stroke-width="1"/>
+<text x="110" y="1376" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">TENANT ISOLATION</text>
+<text x="315" y="1376" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#101828" text-anchor="start" letter-spacing="0">Workspace / product / environment scope</text>
+<text x="315" y="1398" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#667085" text-anchor="start" letter-spacing="0">Every API, query, cache, worker, AI and export.</text>
+<rect x="1095" y="1352" width="950" height="60" rx="13" fill="#FFFFFF" stroke="#D6E0F0" stroke-width="1"/>
+<text x="1110" y="1376" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">INGESTION SAFETY</text>
+<text x="1315" y="1376" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#101828" text-anchor="start" letter-spacing="0">Env-scoped write key • schema • PII filters</text>
+<text x="1315" y="1398" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#667085" text-anchor="start" letter-spacing="0">TLS • rate / size limits • idempotency.</text>
+<rect x="2095" y="1352" width="950" height="60" rx="13" fill="#FFFFFF" stroke="#D6E0F0" stroke-width="1"/>
+<text x="2110" y="1376" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">DATABASE &amp; SECRETS</text>
+<text x="2315" y="1376" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#101828" text-anchor="start" letter-spacing="0">Neon roles • parameterised queries • Alembic</text>
+<text x="2315" y="1398" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#667085" text-anchor="start" letter-spacing="0">Secrets manager • no secrets in logs or repo.</text>
+<rect x="95" y="1424" width="950" height="60" rx="13" fill="#FFFFFF" stroke="#D6E0F0" stroke-width="1"/>
+<text x="110" y="1448" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">AUTH &amp; PRIVILEGE</text>
+<text x="315" y="1448" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#101828" text-anchor="start" letter-spacing="0">Clerk / OIDC • server JWT • MetricHawk RBAC</text>
+<text x="315" y="1470" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#667085" text-anchor="start" letter-spacing="0">MFA for Owner / Admin where supported.</text>
+<rect x="1095" y="1424" width="950" height="60" rx="13" fill="#FFFFFF" stroke="#D6E0F0" stroke-width="1"/>
+<text x="1110" y="1448" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">OBSERVABILITY</text>
+<text x="1315" y="1448" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#101828" text-anchor="start" letter-spacing="0">OpenTelemetry traces / structured logs</text>
+<text x="1315" y="1470" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#667085" text-anchor="start" letter-spacing="0">Sentry or equivalent • redact sensitive payloads.</text>
+<rect x="2095" y="1424" width="950" height="60" rx="13" fill="#FFFFFF" stroke="#D6E0F0" stroke-width="1"/>
+<text x="2110" y="1448" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#1F3EA7" text-anchor="start" letter-spacing="0">DELIVERY &amp; LIMITERS</text>
+<text x="2315" y="1448" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#101828" text-anchor="start" letter-spacing="0">GitHub Actions CI gates and deployments</text>
+<text x="2315" y="1470" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#667085" text-anchor="start" letter-spacing="0">Upstash Redis optional for shared limits / cache.</text>
+<rect x="70" y="1530" width="3060" height="200" rx="22" fill="#060F23" stroke="#060F23" stroke-width="0"/>
+<text x="100" y="1572" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="800" fill="#FFFFFF" text-anchor="start" letter-spacing="1">APPROVED MVP STACK</text>
+<text x="100" y="1622" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="800" fill="#8DBBFF" text-anchor="start" letter-spacing="0">WEB</text>
+<text x="100" y="1656" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">Next.js App Router</text>
+<text x="100" y="1683" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#B9C8DF" text-anchor="start" letter-spacing="0">TypeScript • Vercel</text>
+<line x1="466" y1="1600" x2="466" y2="1695" stroke="#2C4167" stroke-width="2" stroke-linecap="round"/>
+<text x="478" y="1622" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="800" fill="#8DBBFF" text-anchor="start" letter-spacing="0">API</text>
+<text x="478" y="1656" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">FastAPI + Pydantic</text>
+<text x="478" y="1683" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#B9C8DF" text-anchor="start" letter-spacing="0">Python 3.12+ • Render</text>
+<line x1="844" y1="1600" x2="844" y2="1695" stroke="#2C4167" stroke-width="2" stroke-linecap="round"/>
+<text x="856" y="1622" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="800" fill="#8DBBFF" text-anchor="start" letter-spacing="0">WORKER</text>
+<text x="856" y="1656" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">Python background worker</text>
+<text x="856" y="1683" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#B9C8DF" text-anchor="start" letter-spacing="0">Render • DB-backed jobs</text>
+<line x1="1222" y1="1600" x2="1222" y2="1695" stroke="#2C4167" stroke-width="2" stroke-linecap="round"/>
+<text x="1234" y="1622" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="800" fill="#8DBBFF" text-anchor="start" letter-spacing="0">DATABASE</text>
+<text x="1234" y="1656" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">Neon PostgreSQL</text>
+<text x="1234" y="1683" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#B9C8DF" text-anchor="start" letter-spacing="0">SQLAlchemy 2.x • Alembic</text>
+<line x1="1600" y1="1600" x2="1600" y2="1695" stroke="#2C4167" stroke-width="2" stroke-linecap="round"/>
+<text x="1612" y="1622" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="800" fill="#8DBBFF" text-anchor="start" letter-spacing="0">AUTH</text>
+<text x="1612" y="1656" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">Clerk / OIDC</text>
+<text x="1612" y="1683" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#B9C8DF" text-anchor="start" letter-spacing="0">JWT verification • RBAC</text>
+<line x1="1978" y1="1600" x2="1978" y2="1695" stroke="#2C4167" stroke-width="2" stroke-linecap="round"/>
+<text x="1990" y="1622" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="800" fill="#8DBBFF" text-anchor="start" letter-spacing="0">STATISTICS</text>
+<text x="1990" y="1656" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">SciPy / Statsmodels</text>
+<text x="1990" y="1683" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#B9C8DF" text-anchor="start" letter-spacing="0">Pinned • simulation-tested</text>
+<line x1="2356" y1="1600" x2="2356" y2="1695" stroke="#2C4167" stroke-width="2" stroke-linecap="round"/>
+<text x="2368" y="1622" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="800" fill="#8DBBFF" text-anchor="start" letter-spacing="0">OPTIONAL</text>
+<text x="2368" y="1656" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">Upstash Redis</text>
+<text x="2368" y="1683" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#B9C8DF" text-anchor="start" letter-spacing="0">Shared limits / cache only</text>
+<line x1="2734" y1="1600" x2="2734" y2="1695" stroke="#2C4167" stroke-width="2" stroke-linecap="round"/>
+<text x="2746" y="1622" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="800" fill="#8DBBFF" text-anchor="start" letter-spacing="0">DELIVERY</text>
+<text x="2746" y="1656" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">GitHub Actions</text>
+<text x="2746" y="1683" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="450" fill="#B9C8DF" text-anchor="start" letter-spacing="0">OpenTelemetry • Sentry</text>
+<text x="3100" y="1780" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="500" fill="#AFC4E5" text-anchor="end" letter-spacing="0">MVP GUARDRAIL: no Kafka / ClickHouse / warehouse / microservices until measured scale requires them.</text>
+</svg>

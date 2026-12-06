@@ -1,0 +1,96 @@
+{
+  "name": "MetricHawk Brand Tokens",
+  "version": "1.0.0",
+  "description": "Normalized values from the approved MetricHawk logo and favicon; light theme is primary.",
+  "brand": {
+    "navy950": "#060F23",
+    "navy900": "#061125",
+    "navy800": "#071F42",
+    "blue700": "#0753BE",
+    "blue600": "#0269D7",
+    "blue500": "#078CF2",
+    "indigo700": "#1F3EA7",
+    "violet700": "#392AA2",
+    "violet600": "#4740D9",
+    "gradient": "linear-gradient(110deg, #078CF2 0%, #0269D7 35%, #1F3EA7 68%, #4740D9 100%)"
+  },
+  "neutral": {
+    "950": "#101828",
+    "800": "#344054",
+    "700": "#475467",
+    "600": "#667085",
+    "500": "#98A2B3",
+    "300": "#D0D5DD",
+    "200": "#E4E7EC",
+    "100": "#F2F4F7",
+    "canvas": "#F7F9FC",
+    "surface": "#FFFFFF"
+  },
+  "semantic": {
+    "success": {
+      "foreground": "#15803D",
+      "background": "#ECFDF3"
+    },
+    "warning": {
+      "foreground": "#B54708",
+      "background": "#FFFAEB"
+    },
+    "danger": {
+      "foreground": "#B42318",
+      "background": "#FEF3F2"
+    },
+    "info": {
+      "foreground": "#175CD3",
+      "background": "#EFF8FF"
+    }
+  },
+  "typography": {
+    "sans": "Inter",
+    "mono": "JetBrains Mono",
+    "bodySize": "14px",
+    "bodyLineHeight": "1.55",
+    "scale": {
+      "display": "36/44",
+      "pageTitle": "28/36",
+      "sectionTitle": "20/28",
+      "subsection": "16/24",
+      "body": "14/22",
+      "compactBody": "13/20",
+      "label": "12/16"
+    }
+  },
+  "spacing": {
+    "1": "4px",
+    "2": "8px",
+    "3": "12px",
+    "4": "16px",
+    "5": "20px",
+    "6": "24px",
+    "8": "32px",
+    "10": "40px",
+    "12": "48px"
+  },
+  "radii": {
+    "sm": "6px",
+    "control": "8px",
+    "card": "12px",
+    "xl": "16px",
+    "pill": "999px"
+  },
+  "shadows": {
+    "sm": "0 1px 2px rgba(16,24,40,0.06)",
+    "md": "0 8px 24px rgba(16,24,40,0.10)"
+  },
+  "layout": {
+    "sidebarDesktop": "224-248px",
+    "topbar": "56-64px",
+    "contentMax": "1440px",
+    "pagePaddingDesktop": "24-32px",
+    "pagePaddingMobile": "16-20px"
+  },
+  "brandHierarchy": {
+    "brand": "MetricHawk",
+    "category": "Product Intelligence Platform",
+    "descriptor": "Product Analytics & Experiment Integrity"
+  }
+}

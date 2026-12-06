@@ -1,0 +1,243 @@
+{
+  "version": "1.0.0",
+  "status": "proposed_baseline_pending_founder_signoff",
+  "note": "Baseline Phase 0 SaaS telemetry and metric contract definitions aligned with MetricHawk Brand & PDRD defaults; requires formal OD-002 / OD-003 sign-off for a specific target host product.",
+  "events": [
+    {
+      "event_name": "landing_page_viewed",
+      "version": 1,
+      "owner": "growth-lead",
+      "pii_class": "none",
+      "event_properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "surface": { "type": "string", "maxLength": 40 },
+          "referrer_group": { "type": "string", "enum": ["direct", "organic", "referral", "campaign"] }
+        },
+        "required": ["surface"]
+      }
+    },
+    {
+      "event_name": "signup_started",
+      "version": 1,
+      "owner": "growth-lead",
+      "pii_class": "none",
+      "event_properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "method": { "type": "string", "enum": ["email", "sso", "oauth"] }
+        },
+        "required": ["method"]
+      }
+    },
+    {
+      "event_name": "signup_completed",
+      "version": 1,
+      "owner": "growth-lead",
+      "pii_class": "pseudonymous_id_only",
+      "event_properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "method": { "type": "string", "enum": ["email", "sso", "oauth"] },
+          "plan_tier": { "type": "string", "enum": ["free", "starter", "growth", "enterprise"] }
+        },
+        "required": ["method"]
+      }
+    },
+    {
+      "event_name": "onboarding_started",
+      "version": 1,
+      "owner": "activation-pm",
+      "pii_class": "none",
+      "event_properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "flow_version": { "type": "string", "maxLength": 32 }
+        },
+        "required": ["flow_version"]
+      }
+    },
+    {
+      "event_name": "onboarding_step_completed",
+      "version": 1,
+      "owner": "activation-pm",
+      "pii_class": "none",
+      "event_properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "step_key": { "type": "string", "maxLength": 64 },
+          "step_index": { "type": "integer", "minimum": 1, "maximum": 20 }
+        },
+        "required": ["step_key", "step_index"]
+      }
+    },
+    {
+      "event_name": "onboarding_completed",
+      "version": 1,
+      "owner": "activation-pm",
+      "pii_class": "none",
+      "event_properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "duration_bucket": { "type": "string", "enum": ["lt_5m", "5m_30m", "30m_24h", "gt_24h"] }
+        },
+        "required": ["duration_bucket"]
+      }
+    },
+    {
+      "event_name": "file_upload_started",
+      "version": 1,
+      "owner": "core-eng",
+      "pii_class": "none",
+      "event_properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "file_kind": { "type": "string", "enum": ["csv", "json", "parquet", "other"] },
+          "size_bucket": { "type": "string", "enum": ["lt_1mb", "1mb_10mb", "gt_10mb"] }
+        },
+        "required": ["file_kind"]
+      }
+    },
+    {
+      "event_name": "first_analysis_completed",
+      "version": 1,
+      "owner": "core-pm",
+      "pii_class": "none",
+      "event_properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": { "type": "string", "enum": ["completed", "partial", "failed"] },
+          "model_tier": { "type": "string", "maxLength": 40 }
+        },
+        "required": ["status"]
+      }
+    },
+    {
+      "event_name": "analysis_results_viewed",
+      "version": 1,
+      "owner": "core-pm",
+      "pii_class": "none",
+      "event_properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "view_surface": { "type": "string", "enum": ["overview", "funnel", "cohort", "experiment"] }
+        },
+        "required": ["view_surface"]
+      }
+    },
+    {
+      "event_name": "saved_view_created",
+      "version": 1,
+      "owner": "core-pm",
+      "pii_class": "none",
+      "event_properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "view_kind": { "type": "string", "enum": ["segment", "funnel", "cohort", "report"] }
+        },
+        "required": ["view_kind"]
+      }
+    },
+    {
+      "event_name": "meaningful_action_completed",
+      "version": 1,
+      "owner": "core-pm",
+      "pii_class": "none",
+      "event_properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "feature_key": { "type": "string", "maxLength": 80 }
+        },
+        "required": ["feature_key"]
+      }
+    },
+    {
+      "event_name": "subscription_started",
+      "version": 1,
+      "owner": "billing-owner",
+      "pii_class": "none",
+      "event_properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "plan_tier": { "type": "string", "enum": ["starter", "growth", "enterprise"] },
+          "billing_cycle": { "type": "string", "enum": ["monthly", "annual"] }
+        },
+        "required": ["plan_tier", "billing_cycle"]
+      }
+    }
+  ],
+  "metric_contracts": [
+    {
+      "name": "7-Day Activation Rate",
+      "slug": "activation_7d",
+      "purpose": "Measure share of eligible new signups reaching core product value and viewing results within 7 days.",
+      "owner": "Product Lead",
+      "unit": "%",
+      "formula_description": "Unique eligible signups with first_analysis_completed and analysis_results_viewed within 7 days divided by eligible signup_completed users.",
+      "numerator": "Distinct eligible users completing first_analysis_completed and analysis_results_viewed within 7 days of signup",
+      "denominator": "Distinct eligible users completing signup_completed in the cohort window",
+      "eligible_population": "Adult host accounts excluding internal, QA, and test workspaces",
+      "time_window": "7 days post signup",
+      "timezone": "UTC",
+      "maturity_policy": "Mature after 7d cohort window plus 24h late-event grace period",
+      "known_limitations": "Requires approved client and server telemetry with unknown consent excluded."
+    },
+    {
+      "name": "Signup Conversion Rate",
+      "slug": "signup_conversion",
+      "purpose": "Track proportion of visitors who start signup and complete account creation.",
+      "owner": "Growth Lead",
+      "unit": "%",
+      "formula_description": "Distinct users completing signup_completed within 24 hours of signup_started divided by signup_started users.",
+      "numerator": "Distinct users completing signup_completed within 24h",
+      "denominator": "Distinct pseudonymous users firing signup_started",
+      "eligible_population": "Consented web sessions initiating account registration",
+      "time_window": "24 hours",
+      "timezone": "UTC",
+      "maturity_policy": "Mature after 24h conversion window plus 24h late grace",
+      "known_limitations": "Cookie clearing before signup completion can undercount anonymous-to-user joins."
+    },
+    {
+      "name": "Onboarding Funnel Conversion",
+      "slug": "onboarding_funnel_conversion",
+      "purpose": "Measure completion across onboarding steps from onboarding_started to onboarding_completed.",
+      "owner": "Activation PM",
+      "unit": "%",
+      "formula_description": "Distinct users completing onboarding_completed divided by users starting onboarding_started within 7 days.",
+      "numerator": "Distinct users firing onboarding_completed within 7 days of start",
+      "denominator": "Distinct eligible users firing onboarding_started",
+      "eligible_population": "Newly registered accounts entering onboarding v1",
+      "time_window": "7 days",
+      "timezone": "UTC",
+      "maturity_policy": "Provisional during open 7d + 24h grace window",
+      "known_limitations": "Skips unconsented sessions; requires ordered step instrumentation."
+    },
+    {
+      "name": "Day-7 Exact Retention",
+      "slug": "d7_exact_retention",
+      "purpose": "Measure true Day-7 returning meaningful usage without zero-filling immature cohorts.",
+      "owner": "Analytics Lead",
+      "unit": "%",
+      "formula_description": "Distinct cohort users firing meaningful_action_completed on day 7 post-signup divided by mature Day-7 cohort size.",
+      "numerator": "Distinct cohort users active on exact Day 7 window",
+      "denominator": "Distinct eligible signup_completed users whose Day-7 + 24h grace horizon has closed",
+      "eligible_population": "Mature daily signup cohorts excluding right-censored immature cohorts",
+      "time_window": "Exact Day 7 (168h-192h)",
+      "timezone": "UTC",
+      "maturity_policy": "Strict right-censoring; immature days reported as Incomplete rather than 0%",
+      "known_limitations": "Exact-day retention fluctuates on low-volume weekend cohorts."
+    }
+  ]
+}
