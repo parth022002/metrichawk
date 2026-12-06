@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, or_, select
 
+from metrichawk.core.observability import init_sentry
 from metrichawk.db.models import AuditLog, Job, RawEvent
 from metrichawk.db.session import SessionLocal
 
@@ -168,6 +169,7 @@ def run_worker_loop(stop_event: threading.Event | None = None, *, poll_interval_
 
 
 def main() -> None:
+    init_sentry()
     signal.signal(signal.SIGINT, request_stop)
     signal.signal(signal.SIGTERM, request_stop)
     logger.info("MetricHawk worker started")

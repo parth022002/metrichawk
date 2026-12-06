@@ -191,3 +191,40 @@ def test_phase1_repo_has_zero_foreign_project_contamination():
                 text = file_path.read_text(encoding="utf-8", errors="ignore").lower()
                 for word in forbidden:
                     assert word not in text, f"Forbidden token '{word}' found in {file_path}"
+
+
+def test_phase1_observability_status_and_pii_scrubber():
+    from fastapi.testclient import TestClient
+
+    from metrichawk.api.main import app
+    from metrichawk.core.observability import _scrub_sentry_event, get_observability_status
+
+    status = get_observability_status()
+    assert status["service"] == "metrichawk-api"
+    assert status["pii_scrubbing"] == "strict_enabled"
+    assert "dsn" not in status
+
+    with TestClient(app) as client:
+        res = client.get("/health/observability")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["service"] == "metrichawk-api"
+        assert body["pii_scrubbing"] == "strict_enabled"
+
+    scrubbed = _scrub_sentry_event(
+        {
+            "user": {"email": "leak@example.com"},
+            "request": {
+                "cookies": {"sid": "secret"},
+                "data": {"raw": "secret"},
+                "headers": {"Authorization": "Bearer secret", "Content-Type": "application/json"},
+            },
+        },
+        {},
+    )
+    assert scrubbed is not None
+    assert "user" not in scrubbed
+    assert "cookies" not in scrubbed["request"]
+    assert "data" not in scrubbed["request"]
+    assert scrubbed["request"]["headers"]["Authorization"] == "[Filtered]"
+    assert scrubbed["request"]["headers"]["Content-Type"] == "application/json"

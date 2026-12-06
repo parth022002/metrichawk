@@ -1,8 +1,17 @@
 """Test isolation fixtures preventing local .env secrets from hitting external networks."""
 
+import os
+
 import pytest
 
 from metrichawk.core.config import get_settings
+
+# Ensure collection-time imports (e.g. metrichawk.api.main) run offline with Sentry disabled.
+os.environ.setdefault("ENVIRONMENT", "test")
+os.environ["ENVIRONMENT"] = "test"
+os.environ["DEMO_AUTH_ENABLED"] = "false"
+os.environ["SENTRY_DSN"] = ""
+get_settings.cache_clear()
 
 
 @pytest.fixture(autouse=True)
@@ -17,6 +26,7 @@ def _isolate_test_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AI_PROVIDER", "deterministic")
     monkeypatch.setenv("OPENROUTER_API_KEY", "")
     monkeypatch.setenv("GROQ_API_KEY", "")
+    monkeypatch.setenv("SENTRY_DSN", "")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

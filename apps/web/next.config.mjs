@@ -1,5 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -10,4 +11,10 @@ const nextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../.."),
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  org: "flexconvert",
+  project: "metrichawk-frontend",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+});

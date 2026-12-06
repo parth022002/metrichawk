@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from metrichawk.core.observability import emit_observability_check, get_observability_status
 from metrichawk.db.models import AuditLog, Environment, Job, Product
 from metrichawk.db.session import get_db
 from metrichawk.governance.auth import Principal, get_principal
@@ -141,3 +142,27 @@ def create_safe_csv_export(
     )
     db.commit()
     return Response(content=csv_text, media_type="text/csv")
+
+
+@router.post("/observability/verify")
+def verify_observability(
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
+):
+    """Owner/Admin diagnostic endpoint emitting a PII-free verification event to Sentry."""
+    if principal.role not in {"owner", "admin"}:
+        raise HTTPException(status_code=403, detail="Only Owner/Admin may trigger observability checks")
+    event_id = emit_observability_check(actor_role=principal.role)
+    db.add(
+        AuditLog(
+            id=str(uuid.uuid4()),
+            workspace_id=principal.workspace_id,
+            actor_user_id=principal.user_id,
+            action="observability.verified",
+            target_type="sentry",
+            target_id=event_id or "disabled",
+            safe_metadata={"sentry_enabled": bool(event_id)},
+        )
+    )
+    db.commit()
+    return {**get_observability_status(), "verification_event_id": event_id}

@@ -18,9 +18,11 @@ from metrichawk.api.metrics import router as metrics_router
 from metrichawk.api.products import router as products_router
 from metrichawk.api.workspace import router as workspace_router
 from metrichawk.core.config import get_settings
+from metrichawk.core.observability import init_sentry
 from metrichawk.worker.main import run_worker_loop
 
 settings = get_settings()
+init_sentry()
 
 
 @asynccontextmanager

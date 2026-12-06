@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     groq_api_key: str | None = Field(default=None, repr=False)
     groq_model: str = "openai/gpt-oss-120b"
     ai_timeout_seconds: float = 12.0
+    sentry_dsn: str | None = Field(default=None, repr=False)
+    sentry_release: str | None = None
+    otel_exporter_otlp_endpoint: str | None = None
 
     @field_validator("environment")
     @classmethod
