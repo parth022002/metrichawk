@@ -3,8 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { Menu, X, ArrowRight } from "lucide-react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 const NAV_LINKS = [
   { href: "/platform", label: "Platform" },
@@ -54,12 +55,29 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="hidden items-center gap-2.5 lg:flex">
-            <Link
-              href="/sign-in"
-              className="rounded-lg border border-[#E4E7EC] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#061125] hover:bg-[#F2F4F7]"
-            >
-              Sign in
-            </Link>
+            <Suspense>
+              <Show when="signed-out">
+                <SignInButton>
+                  <button
+                    type="button"
+                    className="rounded-lg border border-[#E4E7EC] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#061125] hover:bg-[#F2F4F7]"
+                  >
+                    Sign in
+                  </button>
+                </SignInButton>
+                <SignUpButton>
+                  <button
+                    type="button"
+                    className="rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-3.5 py-2 text-[13px] font-semibold text-[#061125] hover:bg-[#F2F4F7]"
+                  >
+                    Sign up
+                  </button>
+                </SignUpButton>
+              </Show>
+              <Show when="signed-in">
+                <UserButton />
+              </Show>
+            </Suspense>
             <Link
               href="/app"
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#0753BE] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#0269D7]"
@@ -94,13 +112,34 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
                 </Link>
               ))}
               <div className="mt-3 flex flex-col gap-2 border-t border-[#E4E7EC] pt-3">
-                <Link
-                  href="/sign-in"
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-lg border border-[#E4E7EC] px-4 py-2 text-center text-sm font-semibold text-[#061125]"
-                >
-                  Sign in
-                </Link>
+                <Suspense>
+                  <Show when="signed-out">
+                    <SignInButton>
+                      <button
+                        type="button"
+                        onClick={() => setMobileOpen(false)}
+                        className="rounded-lg border border-[#E4E7EC] px-4 py-2 text-center text-sm font-semibold text-[#061125]"
+                      >
+                        Sign in
+                      </button>
+                    </SignInButton>
+                    <SignUpButton>
+                      <button
+                        type="button"
+                        onClick={() => setMobileOpen(false)}
+                        className="rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-4 py-2 text-center text-sm font-semibold text-[#061125]"
+                      >
+                        Sign up
+                      </button>
+                    </SignUpButton>
+                  </Show>
+                  <Show when="signed-in">
+                    <div className="flex items-center justify-between rounded-lg border border-[#E4E7EC] px-3 py-2">
+                      <span className="text-xs font-medium text-[#475467]">Account</span>
+                      <UserButton />
+                    </div>
+                  </Show>
+                </Suspense>
                 <Link
                   href="/app"
                   onClick={() => setMobileOpen(false)}

@@ -27,7 +27,8 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { OrganizationSwitcher, Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { EnvironmentBadge, StatusPill } from "@/components/ui/status-badge";
 import type { DataMode, DateRangePreset, EnvironmentKind, TimezoneChoice, WorkspaceRole } from "@/lib/types";
@@ -349,6 +350,30 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               <Link href="/docs" className="font-semibold text-[#0753BE] hover:underline">
                 Docs
               </Link>
+              <Suspense>
+                <Show when="signed-out">
+                  <SignInButton>
+                    <button
+                      type="button"
+                      className="rounded border border-[#E4E7EC] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#061125] hover:bg-[#F2F4F7]"
+                    >
+                      Sign in
+                    </button>
+                  </SignInButton>
+                  <SignUpButton>
+                    <button
+                      type="button"
+                      className="rounded border border-[#E4E7EC] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0753BE] hover:bg-[#EFF8FF]"
+                    >
+                      Sign up
+                    </button>
+                  </SignUpButton>
+                </Show>
+                <Show when="signed-in">
+                  <OrganizationSwitcher hidePersonal={false} />
+                  <UserButton />
+                </Show>
+              </Suspense>
             </div>
           </div>
         </header>

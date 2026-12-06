@@ -3,22 +3,33 @@ const API_BASE =
     ? process.env.API_BASE_URL ?? "http://127.0.0.1:8000"
     : process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 
-function buildHeaders(): HeadersInit {
+export interface ApiRequestOptions extends RequestInit {
+  authToken?: string | null;
+  workspaceId?: string | null;
+}
+
+function buildHeaders(authToken?: string | null, workspaceId?: string | null): HeadersInit {
   const result: Record<string, string> = { "Content-Type": "application/json" };
-  if (typeof window === "undefined" && process.env.NODE_ENV !== "production" && process.env.DEMO_AUTH_TOKEN) {
+  if (authToken) {
+    result.Authorization = `Bearer ${authToken}`;
+  } else if (typeof window === "undefined" && process.env.NODE_ENV !== "production" && process.env.DEMO_AUTH_TOKEN) {
     result.Authorization = `Bearer ${process.env.DEMO_AUTH_TOKEN}`;
+  }
+  if (workspaceId) {
+    result["X-Workspace-Id"] = workspaceId;
   }
   return result;
 }
 
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: ApiRequestOptions = {}
 ): Promise<{ ok: boolean; status: number; data: T | null; error?: string }> {
+  const { authToken, workspaceId, ...fetchOptions } = options;
   try {
     const res = await fetch(`${API_BASE}${path}`, {
-      ...options,
-      headers: { ...buildHeaders(), ...(options.headers ?? {}) },
+      ...fetchOptions,
+      headers: { ...buildHeaders(authToken, workspaceId), ...(fetchOptions.headers ?? {}) },
       cache: "no-store",
       signal: AbortSignal.timeout(2500),
     });

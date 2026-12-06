@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useAuth, useOrganization } from "@clerk/nextjs";
 import { checkApiLive } from "@/lib/api-client";
 import {
   SANDBOX_ADOPTION,
@@ -107,6 +108,8 @@ interface WorkspaceContextValue {
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
+  const { isLoaded, isSignedIn, getToken, orgId } = useAuth();
+  const { organization } = useOrganization();
   const [products, setProducts] = useState<ProductRecord[]>(SANDBOX_PRODUCTS);
   const [productId, setProductId] = useState<string>(SANDBOX_PRODUCTS[0].id);
   const [environment, setEnvironment] = useState<EnvironmentKind>("development");
@@ -131,15 +134,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     checkApiLive().then(async (ok) => {
       if (!mounted) return;
       setApiOnline(ok);
-      if (!ok) return;
-      // Hydrate live workspace records when the backend API is reachable
+      if (!ok || !isLoaded || !isSignedIn) return;
+      const authToken = await getToken();
+      if (!mounted || !authToken) return;
+      // Hydrate live workspace records only for signed-in Clerk sessions when the backend API is reachable
       const { apiRequest } = await import("@/lib/api-client");
+      const reqOpts = { authToken, workspaceId: orgId ?? null };
       const [prodRes, keyRes, expRes, decRes, audRes] = await Promise.all([
-        apiRequest<{ items: Array<{ id: string; name: string; slug: string; status: string }> }>("/api/v1/products"),
-        apiRequest<{ items: IngestionKeyMeta[] }>("/api/v1/ingestion-keys"),
-        apiRequest<{ items: Array<{ id: string; name: string; status: string; plan_version: number; randomization_unit: string; created_at: string }> }>("/api/v1/experiments"),
-        apiRequest<{ items: Array<{ id: string; experiment_id: string; decision: DecisionAction; rationale: string; approver_user_id: string; owner_user_id: string; follow_up_at: string | null; created_at: string }> }>("/api/v1/decisions"),
-        apiRequest<{ items: Array<{ id: string; actor_user_id: string; action: string; target_type: string; target_id: string; safe_metadata: Record<string, string | number | boolean>; created_at: string }> }>("/api/v1/governance/audit?limit=50"),
+        apiRequest<{ items: Array<{ id: string; name: string; slug: string; status: string }> }>("/api/v1/products", reqOpts),
+        apiRequest<{ items: IngestionKeyMeta[] }>("/api/v1/ingestion-keys", reqOpts),
+        apiRequest<{ items: Array<{ id: string; name: string; status: string; plan_version: number; randomization_unit: string; created_at: string }> }>("/api/v1/experiments", reqOpts),
+        apiRequest<{ items: Array<{ id: string; experiment_id: string; decision: DecisionAction; rationale: string; approver_user_id: string; owner_user_id: string; follow_up_at: string | null; created_at: string }> }>("/api/v1/decisions", reqOpts),
+        apiRequest<{ items: Array<{ id: string; actor_user_id: string; action: string; target_type: string; target_id: string; safe_metadata: Record<string, string | number | boolean>; created_at: string }> }>("/api/v1/governance/audit?limit=50", reqOpts),
       ]);
       if (!mounted) return;
       if (prodRes.ok && prodRes.data && prodRes.data.items.length > 0) {
@@ -184,7 +190,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [getToken, isLoaded, isSignedIn, orgId]);
 
   const activeProduct = useMemo(
     () => products.find((p) => p.id === productId) ?? products[0],
@@ -565,7 +571,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value: WorkspaceContextValue = {
-    workspaceName: "MetricHawk Core",
+    workspaceName: organization?.name ?? "MetricHawk Core",
     products,
     productId,
     setProductId,

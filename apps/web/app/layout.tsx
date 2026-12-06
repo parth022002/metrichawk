@@ -1,3 +1,4 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import "./globals.css";
 import { WorkspaceProvider } from "@/components/workspace-context";
@@ -25,7 +26,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body>
-        <WorkspaceProvider>{children}</WorkspaceProvider>
+        <ClerkProvider>
+          <WorkspaceProvider>{children}</WorkspaceProvider>
+        </ClerkProvider>
       </body>
     </html>
   );

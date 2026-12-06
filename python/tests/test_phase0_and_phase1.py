@@ -158,7 +158,10 @@ def test_phase1_all_marketing_and_workspace_routes_exist():
         "app/governance",
     ]
     for route in expected_routes:
-        page_file = WEB_ROOT / "app" / route / "page.tsx" if route else WEB_ROOT / "app" / "page.tsx"
+        if route == "sign-in":
+            page_file = WEB_ROOT / "app" / "sign-in" / "[[...sign-in]]" / "page.tsx"
+        else:
+            page_file = WEB_ROOT / "app" / route / "page.tsx" if route else WEB_ROOT / "app" / "page.tsx"
         assert page_file.exists(), f"Missing Phase 1 route page: {page_file}"
 
 
@@ -228,3 +231,55 @@ def test_phase1_observability_status_and_pii_scrubber():
     assert "data" not in scrubbed["request"]
     assert scrubbed["request"]["headers"]["Authorization"] == "[Filtered]"
     assert scrubbed["request"]["headers"]["Content-Type"] == "application/json"
+
+
+def test_phase1_clerk_oidc_jwt_verification_and_audience_enforcement(monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+
+    import jwt as pyjwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from fastapi import HTTPException
+
+    from metrichawk.core.config import get_settings
+    from metrichawk.governance import auth as auth_mod
+
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_key = private_key.public_key()
+    issuer = "https://oriented-cobra-9460.clerk.accounts.dev"
+    now = datetime.now(tz=UTC)
+
+    monkeypatch.setenv("OIDC_ISSUER", issuer)
+    monkeypatch.setenv("OIDC_JWKS_URL", f"{issuer}/.well-known/jwks.json")
+    monkeypatch.delenv("OIDC_AUDIENCE", raising=False)
+    get_settings.cache_clear()
+    auth_mod._get_jwk_client.cache_clear()
+
+    class FakeJwkClient:
+        def get_signing_key_from_jwt(self, _token: str):
+            return SimpleNamespace(key=public_key)
+
+    monkeypatch.setattr(auth_mod, "_get_jwk_client", lambda _url: FakeJwkClient())
+
+    clerk_session_token = pyjwt.encode(
+        {
+            "sub": "user_clerk_123",
+            "iss": issuer,
+            "iat": int(now.timestamp()),
+            "exp": int((now + timedelta(minutes=5)).timestamp()),
+            "o": {"id": "org_123", "rol": "admin"},
+        },
+        private_key,
+        algorithm="RS256",
+    )
+    claims = auth_mod.verify_oidc_bearer_token(clerk_session_token)
+    assert claims["sub"] == "user_clerk_123"
+    assert auth_mod._extract_claim_workspace_id(claims) == "org_123"
+
+    # When OIDC_AUDIENCE is configured, tokens without matching aud fail closed
+    monkeypatch.setenv("OIDC_AUDIENCE", "metrichawk-api")
+    get_settings.cache_clear()
+    with pytest.raises(HTTPException) as exc_info:
+        auth_mod.verify_oidc_bearer_token(clerk_session_token)
+    assert exc_info.value.status_code == 401
+    get_settings.cache_clear()

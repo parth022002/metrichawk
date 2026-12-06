@@ -26,12 +26,11 @@ Provide these before deploying **staging** and **production**—never reuse cred
 ### A. Authentication & Identity (`OD-005`, Clerk / OIDC)
 | Variable / Item | What to Provide | Scope |
 |---|---|---|
-| **Auth Provider Choice** | Confirm **Clerk** (recommended in architecture diagram) or another OIDC provider (Auth0 / Cognito / WorkOS). | Auth Architecture |
-| `AUTH_ISSUER` | OIDC Issuer URL (e.g., `https://<your-clerk-domain>`). | Backend & Frontend |
-| `AUTH_AUDIENCE` | Expected JWT `aud` claim for MetricHawk API. | Backend |
-| `AUTH_JWKS_URL` | JWKS endpoint (`/.well-known/jwks.json`) for server-side signature & key-rotation verification. | Backend |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` | Clerk keys (if using Clerk) for Next.js App Router sign-in/session middleware. **Note:** Set `DEMO_AUTH_ENABLED=false` in staging & production. | Vercel / Render |
-| **MFA Policy** | Confirm MFA enforcement in Clerk/OIDC for all `Owner` and `Admin` accounts (`SEC-003`). | Auth Provider Dashboard |
+| **Auth Provider Choice** | **Configured: Clerk** (`app_3N6QQLqixlmA9Bgh60EBVzVxfOl`, Organizations enabled in `membership optional` mode). | Auth Architecture |
+| `OIDC_ISSUER` / `OIDC_JWKS_URL` | **Configured in Render template:** `https://oriented-cobra-9460.clerk.accounts.dev` & `/.well-known/jwks.json` (paste into Render env). | Backend |
+| `OIDC_AUDIENCE` | Optional unless using a custom Clerk JWT template with an explicit `aud` claim. | Backend |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` | Development `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` configured; copy `CLERK_SECRET_KEY` into Vercel Project Settings before deploy (or set up a Clerk production instance when adding a custom domain). | Vercel |
+| **MFA Policy** | Confirm MFA enforcement in Clerk Dashboard for all `Owner` and `Admin` accounts (`SEC-003`). | Auth Provider Dashboard |
 
 ### B. Hosting, Production DB Isolation & Observability
 | Variable / Item | What to Provide | Scope |
