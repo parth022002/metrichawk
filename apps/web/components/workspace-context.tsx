@@ -139,7 +139,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (!mounted || !authToken) return;
       // Hydrate live workspace records only for signed-in Clerk sessions when the backend API is reachable
       const { apiRequest } = await import("@/lib/api-client");
-      const reqOpts = { authToken, workspaceId: orgId ?? null };
+      const bootstrapRes = await apiRequest<{ workspace_id: string; workspace_name: string; role: WorkspaceRole }>(
+        "/api/v1/auth/bootstrap",
+        {
+          method: "POST",
+          authToken,
+          body: JSON.stringify({
+            workspace_name: organization?.name ?? null,
+            workspace_slug: organization?.slug ?? null,
+          }),
+        }
+      );
+      if (!mounted) return;
+      if (bootstrapRes.ok && bootstrapRes.data?.role) {
+        setRole(bootstrapRes.data.role);
+      }
+      const reqOpts = { authToken, workspaceId: bootstrapRes.data?.workspace_id ?? orgId ?? null };
       const [prodRes, keyRes, expRes, decRes, audRes] = await Promise.all([
         apiRequest<{ items: Array<{ id: string; name: string; slug: string; status: string }> }>("/api/v1/products", reqOpts),
         apiRequest<{ items: IngestionKeyMeta[] }>("/api/v1/ingestion-keys", reqOpts),
@@ -190,7 +205,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     return () => {
       mounted = false;
     };
-  }, [getToken, isLoaded, isSignedIn, orgId]);
+  }, [getToken, isLoaded, isSignedIn, orgId, organization?.name, organization?.slug]);
 
   const activeProduct = useMemo(
     () => products.find((p) => p.id === productId) ?? products[0],

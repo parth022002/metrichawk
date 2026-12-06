@@ -283,3 +283,113 @@ def test_phase1_clerk_oidc_jwt_verification_and_audience_enforcement(monkeypatch
         auth_mod.verify_oidc_bearer_token(clerk_session_token)
     assert exc_info.value.status_code == 401
     get_settings.cache_clear()
+
+
+def test_phase1_clerk_bootstrap_provisions_personal_and_org_workspaces(monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+
+    import jwt as pyjwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from fastapi.testclient import TestClient
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from metrichawk.api.main import app
+    from metrichawk.core.config import get_settings
+    from metrichawk.db.base import Base
+    from metrichawk.db.session import get_db
+    from metrichawk.governance import auth as auth_mod
+
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+    db = TestingSession()
+
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_key = private_key.public_key()
+    issuer = "https://oriented-cobra-9460.clerk.accounts.dev"
+    now = datetime.now(tz=UTC)
+
+    monkeypatch.setenv("OIDC_ISSUER", issuer)
+    monkeypatch.setenv("OIDC_JWKS_URL", f"{issuer}/.well-known/jwks.json")
+    monkeypatch.delenv("OIDC_AUDIENCE", raising=False)
+    get_settings.cache_clear()
+    auth_mod._get_jwk_client.cache_clear()
+
+    class FakeJwkClient:
+        def get_signing_key_from_jwt(self, _token: str):
+            return SimpleNamespace(key=public_key)
+
+    monkeypatch.setattr(auth_mod, "_get_jwk_client", lambda _url: FakeJwkClient())
+
+    def override_get_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        personal_token = pyjwt.encode(
+            {
+                "sub": "user_personal_01",
+                "iss": issuer,
+                "iat": int(now.timestamp()),
+                "exp": int((now + timedelta(minutes=5)).timestamp()),
+            },
+            private_key,
+            algorithm="RS256",
+        )
+        org_member_token = pyjwt.encode(
+            {
+                "sub": "user_member_02",
+                "iss": issuer,
+                "iat": int(now.timestamp()),
+                "exp": int((now + timedelta(minutes=5)).timestamp()),
+                "o": {"id": "org_team_01", "rol": "member"},
+            },
+            private_key,
+            algorithm="RS256",
+        )
+
+        with TestClient(app) as client:
+            boot_personal = client.post(
+                "/api/v1/auth/bootstrap",
+                headers={"Authorization": f"Bearer {personal_token}"},
+                json={"workspace_name": "Parth Personal", "workspace_slug": "parth-personal"},
+            )
+            assert boot_personal.status_code == 200
+            p_body = boot_personal.json()
+            assert p_body["workspace_id"].startswith("ws_")
+            assert p_body["role"] == "owner"
+            assert p_body["created"] is True
+
+            # Subsequent /api/v1/products call works with the provisioned personal workspace
+            prod_res = client.get(
+                "/api/v1/products",
+                headers={
+                    "Authorization": f"Bearer {personal_token}",
+                    "X-Workspace-Id": p_body["workspace_id"],
+                },
+            )
+            assert prod_res.status_code == 200
+            assert prod_res.json()["items"] == []
+
+            # Org member gets analyst role (never owner) scoped to the Clerk org_id
+            boot_org = client.post(
+                "/api/v1/auth/bootstrap",
+                headers={"Authorization": f"Bearer {org_member_token}"},
+                json={"workspace_name": "Acme Analytics", "workspace_slug": "acme"},
+            )
+            assert boot_org.status_code == 200
+            o_body = boot_org.json()
+            assert o_body["workspace_id"] == "org_team_01"
+            assert o_body["role"] == "analyst"
+
+            me_res = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {org_member_token}"})
+            assert me_res.status_code == 200
+            assert me_res.json()["claim_org_id"] == "org_team_01"
+            assert me_res.json()["memberships"][0]["workspace_id"] == "org_team_01"
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        get_settings.cache_clear()

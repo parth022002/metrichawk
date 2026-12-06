@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from metrichawk.api.ai import router as ai_router
 from metrichawk.api.analytics import router as analytics_router
+from metrichawk.api.auth import router as auth_router
 from metrichawk.api.decisions import router as decisions_router
 from metrichawk.api.experiments import router as experiments_router
 from metrichawk.api.governance import router as governance_router
@@ -77,6 +78,7 @@ async def security_and_request_id_middleware(request: Request, call_next):
     return response
 
 app.include_router(health_router)
+app.include_router(auth_router)
 app.include_router(ingest_router)
 app.include_router(products_router)
 app.include_router(instrumentation_router)
