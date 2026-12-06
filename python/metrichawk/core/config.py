@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     cors_origin_regex: str | None = r"^https://metrichawk(?:-[a-z0-9-]+)*\.vercel\.app$"
     api_docs_enabled: bool = True
+    embedded_worker_enabled: bool = False
     max_ingest_batch_size: int = 100
     max_ingest_body_bytes: int = 262_144  # 256 KB request ceiling
     max_event_bytes: int = 16_384  # 16 KB per-event ceiling

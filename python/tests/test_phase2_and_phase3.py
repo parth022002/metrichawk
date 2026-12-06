@@ -407,3 +407,14 @@ def test_phase3_metric_versioning_provenance_health_segments_and_csv_reconciliat
     funnel_lines = [ln for ln in csv_funnel.text.splitlines() if ln and not ln.startswith("#")]
     funnel_rows = list(csv.DictReader(io.StringIO("\n".join(funnel_lines))))
     assert [int(r["unique_users"]) for r in funnel_rows] == [s["unique_users"] for s in funnel_json["steps"]]
+
+
+def test_embedded_worker_loop_stops_cleanly_via_event(monkeypatch):
+    import threading
+
+    from metrichawk.worker.main import run_worker_loop
+
+    monkeypatch.setattr("metrichawk.worker.main.process_one_job", lambda: False)
+    stop_event = threading.Event()
+    stop_event.set()
+    run_worker_loop(stop_event=stop_event, poll_interval_seconds=0.01)

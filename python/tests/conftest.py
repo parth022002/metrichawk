@@ -9,6 +9,7 @@ from metrichawk.core.config import get_settings
 def _isolate_test_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ENVIRONMENT", "test")
     monkeypatch.setenv("DEMO_AUTH_ENABLED", "false")
+    monkeypatch.setenv("EMBEDDED_WORKER_ENABLED", "false")
     monkeypatch.setenv("DATABASE_URL", "sqlite://")
     monkeypatch.setenv("DATABASE_URL_UNPOOLED", "")
     monkeypatch.setenv("UPSTASH_REDIS_REST_URL", "")

@@ -36,7 +36,7 @@ Provide these before deploying **staging** and **production**—never reuse cred
 ### B. Hosting, Production DB Isolation & Observability
 | Variable / Item | What to Provide | Scope |
 |---|---|---|
-| **Vercel Deployment** | Import `parth022002/metrichawk` in Vercel (Root Directory: `apps/web`, default `*.vercel.app` URL — no custom domain needed) and set `API_BASE_URL` / `NEXT_PUBLIC_API_BASE_URL`. | Frontend Hosting |
+| **Vercel Backend Env Link** | After deploying FastAPI on Render, set `API_BASE_URL` & `NEXT_PUBLIC_API_BASE_URL` in Vercel (`https://metrichawk.vercel.app`). | Frontend Hosting |
 | **Render Services** | Render account for (1) FastAPI Web Service (long-running) and (2) Python Background Worker (`python -m metrichawk.worker.main`) + region alignment. | API & Worker Hosting |
 | **Staging/Prod Neon Branches & DB Roles** | Separate Neon `staging` and `production` branches (with PITR retention policy) and least-privilege PostgreSQL roles (`api_runtime`, `worker_runtime`, `analytics_readonly`, `migrator`). | Neon / Production Ops |
 | `SENTRY_DSN` | Separate Sentry DSNs for `web`, `api`, and `worker` with PII scrubbing enabled. | Observability |

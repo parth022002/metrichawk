@@ -4,6 +4,7 @@ and real handlers for quality rollups and DPDP erasure jobs.
 
 import logging
 import signal
+import threading
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -154,13 +155,23 @@ def process_one_job() -> bool:
         db.close()
 
 
+def run_worker_loop(stop_event: threading.Event | None = None, *, poll_interval_seconds: float = 2.0) -> None:
+    """Continuously drain DB jobs until STOP is requested or stop_event is set."""
+    logger.info("MetricHawk worker loop started")
+    while not STOP and not (stop_event is not None and stop_event.is_set()):
+        if not process_one_job():
+            if stop_event is not None:
+                stop_event.wait(poll_interval_seconds)
+            else:
+                time.sleep(poll_interval_seconds)
+    logger.info("MetricHawk worker loop stopped")
+
+
 def main() -> None:
     signal.signal(signal.SIGINT, request_stop)
     signal.signal(signal.SIGTERM, request_stop)
     logger.info("MetricHawk worker started")
-    while not STOP:
-        if not process_one_job():
-            time.sleep(2)
+    run_worker_loop()
     logger.info("MetricHawk worker stopped")
 
 

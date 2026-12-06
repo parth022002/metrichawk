@@ -1,4 +1,6 @@
+import threading
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,14 +18,40 @@ from metrichawk.api.metrics import router as metrics_router
 from metrichawk.api.products import router as products_router
 from metrichawk.api.workspace import router as workspace_router
 from metrichawk.core.config import get_settings
+from metrichawk.worker.main import run_worker_loop
 
 settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    stop_event: threading.Event | None = None
+    worker_thread: threading.Thread | None = None
+    if get_settings().embedded_worker_enabled:
+        stop_event = threading.Event()
+        worker_thread = threading.Thread(
+            target=run_worker_loop,
+            args=(stop_event,),
+            name="metrichawk-embedded-worker",
+            daemon=True,
+        )
+        worker_thread.start()
+    try:
+        yield
+    finally:
+        if stop_event is not None:
+            stop_event.set()
+        if worker_thread is not None:
+            worker_thread.join(timeout=3.0)
+
+
 app = FastAPI(
     title="MetricHawk API",
     version="0.2.0",
     description="MetricHawk Product Intelligence Platform API — analytics, statistical integrity & governance.",
     docs_url="/docs" if settings.api_docs_enabled and settings.environment == "development" else None,
     redoc_url=None,
+    lifespan=lifespan,
 )
 app.add_middleware(
     CORSMiddleware,
