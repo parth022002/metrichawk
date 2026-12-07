@@ -393,3 +393,53 @@ def test_phase1_clerk_bootstrap_provisions_personal_and_org_workspaces(monkeypat
         app.dependency_overrides.clear()
         db.close()
         get_settings.cache_clear()
+
+
+def test_phase0_alembic_initial_migration_applies_cleanly(tmp_path, monkeypatch):
+    from alembic.config import Config
+    from sqlalchemy import create_engine, inspect
+
+    from alembic import command
+    from metrichawk.core.config import get_settings
+
+    db_file = tmp_path / "alembic_phase0.sqlite3"
+    db_url = f"sqlite:///{db_file.as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", db_url)
+    monkeypatch.setenv("DATABASE_URL_UNPOOLED", db_url)
+    get_settings.cache_clear()
+
+    cfg = Config(str(REPO_ROOT / "python" / "alembic.ini"))
+    cfg.set_main_option("script_location", str(REPO_ROOT / "python" / "alembic"))
+
+    try:
+        command.upgrade(cfg, "head")
+        engine = create_engine(db_url)
+        tables = set(inspect(engine).get_table_names())
+        expected_tables = {
+            "workspaces",
+            "workspace_memberships",
+            "products",
+            "environments",
+            "ingestion_keys",
+            "event_schemas",
+            "raw_events",
+            "event_quality_issues",
+            "metric_contracts",
+            "analysis_runs",
+            "experiment_plans",
+            "experiment_assignments",
+            "experiment_exposures",
+            "experiment_results",
+            "decision_records",
+            "jobs",
+            "audit_logs",
+        }
+        assert expected_tables <= tables
+
+        command.downgrade(cfg, "base")
+        assert not (expected_tables & set(inspect(engine).get_table_names()))
+        command.upgrade(cfg, "head")
+        assert expected_tables <= set(inspect(engine).get_table_names())
+        engine.dispose()
+    finally:
+        get_settings.cache_clear()

@@ -1,8 +1,8 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth, useOrganization } from "@clerk/nextjs";
-import { checkApiLive } from "@/lib/api-client";
+import { apiRequest, checkApiLive } from "@/lib/api-client";
 import {
   SANDBOX_ADOPTION,
   SANDBOX_AUDIT_LOG,
@@ -110,6 +110,7 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn, getToken, orgId } = useAuth();
   const { organization } = useOrganization();
+  const bootWorkspaceIdRef = useRef<string | null>(null);
   const [products, setProducts] = useState<ProductRecord[]>(SANDBOX_PRODUCTS);
   const [productId, setProductId] = useState<string>(SANDBOX_PRODUCTS[0].id);
   const [environment, setEnvironment] = useState<EnvironmentKind>("development");
@@ -123,6 +124,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [qualityIssues, setQualityIssues] = useState<QualityDiagnosticRow[]>(SANDBOX_QUALITY_ISSUES);
   const [keys, setKeys] = useState<IngestionKeyMeta[]>(SANDBOX_KEYS);
   const [metrics, setMetrics] = useState<MetricContractRecord[]>(SANDBOX_METRICS);
+  const [segments, setSegments] = useState<SavedSegmentRecord[]>(SANDBOX_SEGMENTS);
   const [experiments, setExperiments] = useState<ExperimentRecord[]>(SANDBOX_EXPERIMENTS);
   const [decisions, setDecisions] = useState<DecisionRecordItem[]>(SANDBOX_DECISIONS);
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>(SANDBOX_AUDIT_LOG);
@@ -138,7 +140,6 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const authToken = await getToken();
       if (!mounted || !authToken) return;
       // Hydrate live workspace records only for signed-in Clerk sessions when the backend API is reachable
-      const { apiRequest } = await import("@/lib/api-client");
       const bootstrapRes = await apiRequest<{ workspace_id: string; workspace_name: string; role: WorkspaceRole }>(
         "/api/v1/auth/bootstrap",
         {
@@ -151,38 +152,174 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         }
       );
       if (!mounted) return;
-      if (bootstrapRes.ok && bootstrapRes.data?.role) {
-        setRole(bootstrapRes.data.role);
+      if (bootstrapRes.ok && bootstrapRes.data) {
+        bootWorkspaceIdRef.current = bootstrapRes.data.workspace_id;
+        if (bootstrapRes.data.role) {
+          setRole(bootstrapRes.data.role);
+        }
       }
+      if (dataMode === "sandbox") return;
       const reqOpts = { authToken, workspaceId: bootstrapRes.data?.workspace_id ?? orgId ?? null };
-      const [prodRes, keyRes, expRes, decRes, audRes] = await Promise.all([
+      const [prodRes, keyRes, schemaRes, metricRes, segRes, qualRes, audRes] = await Promise.all([
         apiRequest<{ items: Array<{ id: string; name: string; slug: string; status: string }> }>("/api/v1/products", reqOpts),
-        apiRequest<{ items: IngestionKeyMeta[] }>("/api/v1/ingestion-keys", reqOpts),
-        apiRequest<{ items: Array<{ id: string; name: string; status: string; plan_version: number; randomization_unit: string; created_at: string }> }>("/api/v1/experiments", reqOpts),
-        apiRequest<{ items: Array<{ id: string; experiment_id: string; decision: DecisionAction; rationale: string; approver_user_id: string; owner_user_id: string; follow_up_at: string | null; created_at: string }> }>("/api/v1/decisions", reqOpts),
+        apiRequest<{ items: Array<{ id: string; key_prefix: string; product_id: string; environment_id: string; source: IngestionKeyMeta["source"]; status: IngestionKeyMeta["status"]; created_at: string }> }>("/api/v1/ingestion-keys", reqOpts),
+        apiRequest<{ items: Array<{ id: string; event_name: string; version: number; status: SchemaLifecycle; owner: string | null }> }>("/api/v1/instrumentation/schemas", reqOpts),
+        apiRequest<{ items: Array<{ id: string; name: string; slug: string; owner: string; version: number; status: "draft" | "approved" | "deprecated"; unit: string; formula_description: string }> }>("/api/v1/metrics/contracts", reqOpts),
+        apiRequest<{ items: Array<{ id: string; name: string; description: string; filters: Record<string, unknown>; version: number; created_at: string }> }>("/api/v1/analytics/segments", reqOpts),
+        apiRequest<{ items: Array<{ id: string; event_id: string; event_name: string; status: QualityDiagnosticRow["status"]; severity: QualityDiagnosticRow["severity"]; created_at: string }> }>("/api/v1/quality/events?limit=50", reqOpts),
         apiRequest<{ items: Array<{ id: string; actor_user_id: string; action: string; target_type: string; target_id: string; safe_metadata: Record<string, string | number | boolean>; created_at: string }> }>("/api/v1/governance/audit?limit=50", reqOpts),
       ]);
       if (!mounted) return;
       if (prodRes.ok && prodRes.data && prodRes.data.items.length > 0) {
+        const envLists = await Promise.all(
+          prodRes.data.items.map((p) =>
+            apiRequest<{ items: Array<{ id: string; name: string; kind: EnvironmentKind }> }>(
+              `/api/v1/products/${p.id}/environments`,
+              reqOpts
+            )
+          )
+        );
+        if (!mounted) return;
         setProducts(
-          prodRes.data.items.map((p) => ({
-            id: p.id,
-            name: p.name,
-            slug: p.slug,
-            status: "connected",
-            hostType: "Connected Product",
-            owner: "Workspace Admin",
-            environments: [
-              { id: `${p.id}_dev`, name: "Development", kind: "development", lastEventAt: null, lateGraceHours: 24 },
-              { id: `${p.id}_stg`, name: "Staging", kind: "staging", lastEventAt: null, lateGraceHours: 24 },
-              { id: `${p.id}_prd`, name: "Production", kind: "production", lastEventAt: null, lateGraceHours: 24 },
-            ],
-          }))
+          prodRes.data.items.map((p, idx) => {
+            const fetchedEnvs = envLists[idx]?.ok && envLists[idx]?.data?.items.length
+              ? envLists[idx]!.data!.items.map((e) => ({
+                  id: e.id,
+                  name: e.name,
+                  kind: e.kind,
+                  lastEventAt: null,
+                  lateGraceHours: 24,
+                }))
+              : [
+                  { id: `${p.id}_dev`, name: "Development", kind: "development" as const, lastEventAt: null, lateGraceHours: 24 },
+                  { id: `${p.id}_stg`, name: "Staging", kind: "staging" as const, lastEventAt: null, lateGraceHours: 24 },
+                  { id: `${p.id}_prd`, name: "Production", kind: "production" as const, lastEventAt: null, lateGraceHours: 24 },
+                ];
+            return {
+              id: p.id,
+              name: p.name,
+              slug: p.slug,
+              status: "connected",
+              hostType: "Connected Product",
+              owner: "Workspace Admin",
+              environments: fetchedEnvs,
+            };
+          })
         );
         setProductId(prodRes.data.items[0].id);
       }
       if (keyRes.ok && keyRes.data && keyRes.data.items.length > 0) {
-        setKeys(keyRes.data.items);
+        setKeys(
+          keyRes.data.items.map((k) => ({
+            id: k.id,
+            key_prefix: k.key_prefix,
+            product_id: k.product_id,
+            environment_id: k.environment_id,
+            environment_kind: k.key_prefix.includes("_prd_")
+              ? "production"
+              : k.key_prefix.includes("_stg_")
+                ? "staging"
+                : "development",
+            source: k.source,
+            status: k.status,
+            created_at: k.created_at,
+            last_rotated_at: null,
+            revoked_at: null,
+          }))
+        );
+      }
+      if (schemaRes.ok && schemaRes.data && schemaRes.data.items.length > 0) {
+        setSchemas(
+          schemaRes.data.items.map((s) => ({
+            id: s.id,
+            event_name: s.event_name,
+            display_name: s.event_name.replaceAll("_", " "),
+            version: s.version,
+            status: s.status,
+            source: "client_or_server",
+            owner: s.owner ?? "Unassigned",
+            description: "Connected backend event schema contract.",
+            properties: [],
+            observedVolume7d: 0,
+            invalidRatePct: 0,
+            lastSeenAt: null,
+            changeNote: "Synced from backend",
+          }))
+        );
+      }
+      if (metricRes.ok && metricRes.data && metricRes.data.items.length > 0) {
+        setMetrics(
+          metricRes.data.items.map((m) => ({
+            id: m.id,
+            slug: m.slug,
+            name: m.name,
+            version: m.version,
+            status: m.status,
+            category: "Activation",
+            owner: m.owner,
+            business_question: "Connected backend metric contract.",
+            unit: m.unit,
+            unit_of_analysis: "user",
+            numerator_definition: m.formula_description,
+            denominator_definition: "Defined in contract",
+            eligible_population: "Scoped workspace accounts",
+            exclusions: "Internal & QA accounts excluded",
+            window_spec: "7d",
+            timezone_policy: "UTC",
+            maturity_policy: "7d + 24h late grace",
+            required_events: [],
+            known_limitations: "None specified",
+            current_value: null,
+            numerator_count: null,
+            denominator_count: null,
+            eligible_count: null,
+            previous_value: null,
+            maturity: "Observed",
+            quality: "Valid",
+            freshness_minutes: 0,
+            used_in_experiments: [],
+            used_in_surfaces: ["Metric Registry"],
+          }))
+        );
+      }
+      if (segRes.ok && segRes.data && segRes.data.items.length > 0) {
+        setSegments(
+          segRes.data.items.map((s) => ({
+            id: s.id,
+            name: s.name,
+            version: s.version,
+            owner: "Workspace Analyst",
+            dimensions: Object.keys(s.filters ?? {}),
+            filterSummary: s.description || JSON.stringify(s.filters ?? {}),
+            memberCount: 0,
+            smallCellWarning: false,
+            updatedAt: s.created_at,
+          }))
+        );
+      }
+      if (qualRes.ok && qualRes.data && qualRes.data.items.length > 0) {
+        setQualityIssues(
+          qualRes.data.items.map((q) => ({
+            id: q.id,
+            event_id: q.event_id,
+            event_name: q.event_name,
+            contract_version: null,
+            status: q.status,
+            severity: q.severity,
+            source: "server_sdk",
+            environment: "production",
+            count: 1,
+            expectedCount: null,
+            issueReason: `Backend recorded ${q.status}`,
+            expectedRule: "Schema & PII gate",
+            observedShape: "Synced diagnostic issue",
+            remediation: "Inspect payload in Event Quality Centre",
+            owner: "Instrumentation",
+            firstSeenAt: q.created_at,
+            lastSeenAt: q.created_at,
+            acknowledgement: "open",
+          }))
+        );
       }
       if (audRes.ok && audRes.data && audRes.data.items.length > 0) {
         setAuditLog(
@@ -199,13 +336,26 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           }))
         );
       }
-      void expRes;
-      void decRes;
     });
     return () => {
       mounted = false;
     };
-  }, [getToken, isLoaded, isSignedIn, orgId, organization?.name, organization?.slug]);
+  }, [dataMode, getToken, isLoaded, isSignedIn, orgId, organization?.name, organization?.slug]);
+
+  const syncWithBackend = useCallback(
+    async <T,>(path: string, init: RequestInit = {}): Promise<T | null> => {
+      if (!apiOnline || !isLoaded || !isSignedIn || dataMode === "sandbox") return null;
+      const authToken = await getToken();
+      if (!authToken) return null;
+      const res = await apiRequest<T>(path, {
+        ...init,
+        authToken,
+        workspaceId: bootWorkspaceIdRef.current ?? orgId ?? null,
+      });
+      return res.ok ? res.data : null;
+    },
+    [apiOnline, dataMode, getToken, isLoaded, isSignedIn, orgId]
+  );
 
   const activeProduct = useMemo(
     () => products.find((p) => p.id === productId) ?? products[0],
@@ -260,9 +410,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         environment,
         source,
       });
+      void syncWithBackend<{ id: string; key_prefix: string }>("/api/v1/ingestion-keys", {
+        method: "POST",
+        body: JSON.stringify({
+          product_id: activeProduct.id,
+          environment_id: envObj.id,
+          source,
+        }),
+      }).then((created) => {
+        if (!created) return;
+        setKeys((prev) =>
+          prev.map((item) => (item.id === newKey.id ? { ...item, id: created.id, key_prefix: created.key_prefix } : item))
+        );
+      });
       return { rawKey, key: newKey };
     },
-    [activeProduct, appendAudit, environment, role]
+    [activeProduct, appendAudit, environment, role, syncWithBackend]
   );
 
   const revokeIngestionKey = useCallback(
@@ -274,8 +437,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         )
       );
       appendAudit("ingestion_key.revoked", "ingestion_key", keyId, { environment });
+      void syncWithBackend(`/api/v1/ingestion-keys/${keyId}/revoke`, { method: "POST" });
     },
-    [appendAudit, environment, role]
+    [appendAudit, environment, role, syncWithBackend]
   );
 
   const transitionSchemaStatus = useCallback(
@@ -286,8 +450,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       }
       setSchemas((prev) => prev.map((s) => (s.id === schemaId ? { ...s, status: nextStatus } : s)));
       appendAudit(`event_schema.${nextStatus}`, "event_schema", schemaId, { status: nextStatus });
+      const actionMap: Partial<Record<SchemaLifecycle, string>> = {
+        review: "submit-review",
+        approved: "approve",
+        deprecated: "deprecate",
+        retired: "retire",
+      };
+      const action = actionMap[nextStatus];
+      if (action) {
+        void syncWithBackend(`/api/v1/instrumentation/schemas/${schemaId}/${action}`, { method: "POST" });
+      }
     },
-    [appendAudit, role]
+    [appendAudit, role, syncWithBackend]
   );
 
   const acknowledgeQualityIssue = useCallback(
@@ -456,8 +630,29 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       };
       setMetrics((prev) => [newMetric, ...prev]);
       appendAudit("metric_contract.created", "metric_contract", newMetric.id, { slug: newMetric.slug, version: 1 });
+      void syncWithBackend<{ id: string }>(`/api/v1/metrics/contracts?product_id=${encodeURIComponent(activeProduct.id)}`, {
+        method: "POST",
+        body: JSON.stringify({
+          name: draft.name,
+          slug: draft.slug,
+          purpose: draft.business_question,
+          owner: draft.owner,
+          unit: draft.unit,
+          formula_description: `${draft.numerator_definition} / ${draft.denominator_definition}`,
+          numerator: draft.numerator_definition,
+          denominator: draft.denominator_definition,
+          eligible_population: draft.eligible_population,
+          time_window: draft.window_spec,
+          timezone: draft.timezone_policy,
+          maturity_policy: draft.maturity_policy,
+          known_limitations: draft.known_limitations,
+        }),
+      }).then((created) => {
+        if (!created) return;
+        setMetrics((prev) => prev.map((m) => (m.id === newMetric.id ? { ...m, id: created.id } : m)));
+      });
     },
-    [appendAudit, role]
+    [activeProduct.id, appendAudit, role, syncWithBackend]
   );
 
   const approveMetricContract = useCallback(
@@ -465,8 +660,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (role !== "owner" && role !== "admin") return;
       setMetrics((prev) => prev.map((m) => (m.id === metricId ? { ...m, status: "approved" } : m)));
       appendAudit("metric_contract.approved", "metric_contract", metricId, { status: "approved" });
+      void syncWithBackend(`/api/v1/metrics/contracts/${metricId}/approve`, { method: "POST" });
     },
-    [appendAudit, role]
+    [appendAudit, role, syncWithBackend]
   );
 
   const addExperimentPlan = useCallback(
@@ -581,8 +777,33 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       setProducts((prev) => [...prev, prod]);
       setProductId(prod.id);
       appendAudit("product.created", "product", prod.id, { slug });
+      void syncWithBackend<{ id: string; name: string; slug: string }>("/api/v1/products", {
+        method: "POST",
+        body: JSON.stringify({ name, slug }),
+      }).then(async (createdProd) => {
+        if (!createdProd) return;
+        const createdEnv = await syncWithBackend<{ id: string; name: string; kind: EnvironmentKind }>(
+          `/api/v1/products/${createdProd.id}/environments`,
+          { method: "POST", body: JSON.stringify({ name: "Development", kind: "development" }) }
+        );
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.id === prod.id
+              ? {
+                  ...p,
+                  id: createdProd.id,
+                  status: "connected",
+                  environments: createdEnv
+                    ? [{ id: createdEnv.id, name: createdEnv.name, kind: createdEnv.kind, lastEventAt: null, lateGraceHours: 24 }]
+                    : p.environments,
+                }
+              : p
+          )
+        );
+        setProductId(createdProd.id);
+      });
     },
-    [appendAudit, role]
+    [appendAudit, role, syncWithBackend]
   );
 
   const value: WorkspaceContextValue = {
@@ -611,7 +832,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     funnelSteps: isEmptyMode ? [] : SANDBOX_FUNNEL_STEPS,
     cohorts: isEmptyMode ? [] : SANDBOX_COHORTS,
     adoptionRows: isEmptyMode ? [] : SANDBOX_ADOPTION,
-    segments: isEmptyMode ? [] : SANDBOX_SEGMENTS,
+    segments: isEmptyMode ? [] : segments,
     experiments: isEmptyMode ? [] : experiments,
     decisions: isEmptyMode ? [] : decisions,
     auditLog: isEmptyMode ? [] : auditLog,
