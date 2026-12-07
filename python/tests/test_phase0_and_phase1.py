@@ -443,3 +443,65 @@ def test_phase0_alembic_initial_migration_applies_cleanly(tmp_path, monkeypatch)
         engine.dispose()
     finally:
         get_settings.cache_clear()
+
+
+def test_phase0_vector_svgs_docs_baseline_seeding_and_rls_helper():
+    from types import SimpleNamespace
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from metrichawk.db.base import Base
+    from metrichawk.db.models import Environment, EventSchema, MetricContract, Product, Workspace
+    from metrichawk.db.session import set_tenant_rls_context
+    from metrichawk.metrics.contracts import load_phase0_baseline_bundle, seed_phase0_baseline
+
+    for svg_name in ("metrichawk-mark.svg", "metrichawk-logo.svg", "metrichawk-logo-on-dark.svg"):
+        pub_svg = BRAND_PUBLIC / svg_name
+        doc_svg = BRAND_DOCS / svg_name
+        assert pub_svg.exists() and doc_svg.exists()
+        assert pub_svg.read_text(encoding="utf-8") == doc_svg.read_text(encoding="utf-8")
+
+    assert (REPO_ROOT / "docs" / "ADR-002-target-host-and-contracts.md").exists()
+    assert (REPO_ROOT / "docs" / "PHASE0_COMPLIANCE_AND_RETENTION.md").exists()
+
+    bundle = load_phase0_baseline_bundle()
+    assert bundle["status"] == "approved_phase0_baseline"
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(bind=engine)
+    Session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    db = Session()
+    try:
+        db.add(Workspace(id="ws_p0", name="Phase 0 WS", slug="ws-p0"))
+        db.add(Product(id="prod_p0", workspace_id="ws_p0", name="Host SaaS", slug="host-saas"))
+        db.add(Environment(id="env_p0", workspace_id="ws_p0", product_id="prod_p0", name="production", kind="production"))
+        db.flush()
+
+        first = seed_phase0_baseline(db, workspace_id="ws_p0", product_id="prod_p0", environment_id="env_p0")
+        db.commit()
+        assert first == {"schemas_added": 12, "contracts_added": 4}
+
+        second = seed_phase0_baseline(db, workspace_id="ws_p0", product_id="prod_p0", environment_id="env_p0")
+        assert second == {"schemas_added": 0, "contracts_added": 0}
+        assert db.query(EventSchema).filter_by(workspace_id="ws_p0", status="approved").count() == 12
+        assert db.query(MetricContract).filter_by(workspace_id="ws_p0", status="approved").count() == 4
+
+        # SQLite is a safe no-op; Postgres emits parameterized transaction-local set_config
+        set_tenant_rls_context(db, "ws_p0")
+        recorded = []
+
+        class FakePgSession:
+            def get_bind(self):
+                return SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+
+            def execute(self, stmt, params):
+                recorded.append((str(stmt), params))
+
+        set_tenant_rls_context(FakePgSession(), "ws_pg_1")  # type: ignore[arg-type]
+        assert len(recorded) == 1
+        assert "app.current_workspace_id" in recorded[0][0]
+        assert recorded[0][1] == {"ws_id": "ws_pg_1"}
+    finally:
+        db.close()
+        engine.dispose()

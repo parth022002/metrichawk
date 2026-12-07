@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "status": "proposed_baseline_pending_founder_signoff",
-  "note": "Baseline Phase 0 SaaS telemetry and metric contract definitions aligned with MetricHawk Brand & PDRD defaults; requires formal OD-002 / OD-003 sign-off for a specific target host product.",
+  "status": "approved_phase0_baseline",
+  "note": "Phase 0 approved baseline SaaS telemetry (12 events) and 4 canonical metric contracts per ADR-002 (MetricHawk web workspace + controlled SaaS target; PostgreSQL expected-action reconciliation).",
   "events": [
     {
       "event_name": "landing_page_viewed",

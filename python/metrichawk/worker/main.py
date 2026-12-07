@@ -13,7 +13,7 @@ from sqlalchemy import delete, func, or_, select
 
 from metrichawk.core.observability import init_sentry
 from metrichawk.db.models import AuditLog, Job, RawEvent
-from metrichawk.db.session import SessionLocal
+from metrichawk.db.session import SessionLocal, set_tenant_rls_context
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("metrichawk.worker")
@@ -75,6 +75,7 @@ def process_one_job() -> bool:
         job.locked_at = now_utc
         job.attempts += 1
         db.commit()
+        set_tenant_rls_context(db, job.workspace_id)
 
         try:
             if job.job_type == "events.refresh_quality_summary":

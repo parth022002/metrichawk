@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from metrichawk.core.config import get_settings
 from metrichawk.db.models import WorkspaceMembership
-from metrichawk.db.session import get_db
+from metrichawk.db.session import get_db, set_tenant_rls_context
 
 
 @dataclass(frozen=True)
@@ -76,6 +76,7 @@ def get_principal(
         )
         if membership is None:
             raise HTTPException(status_code=503, detail="Demo workspace is not seeded")
+        set_tenant_rls_context(db, settings.demo_workspace_id)
         return Principal(settings.demo_user_id, settings.demo_workspace_id, membership.role)
 
     if not (settings.oidc_issuer and settings.oidc_jwks_url):
@@ -100,4 +101,5 @@ def get_principal(
     if not requested_workspace_id and len(memberships) > 1:
         raise HTTPException(status_code=400, detail="X-Workspace-Id is required for multiple workspaces")
     selected = memberships[0]
+    set_tenant_rls_context(db, selected.workspace_id)
     return Principal(user_id, selected.workspace_id, selected.role)

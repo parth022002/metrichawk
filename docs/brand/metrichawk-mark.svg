@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="MetricHawk mark">
+  <defs>
+    <linearGradient id="mh-grad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#078CF2" />
+      <stop offset="38%" stop-color="#0269D7" />
+      <stop offset="72%" stop-color="#1F3EA7" />
+      <stop offset="100%" stop-color="#4740D9" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#060F23" />
+  <path d="M14 42L24 22L32 32L44 16L50 20L33 44L24 34L19 44L14 42Z" fill="url(#mh-grad)" />
+  <circle cx="47" cy="18" r="3" fill="#FFFFFF" />
+</svg>

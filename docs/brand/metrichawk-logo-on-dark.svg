@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 56" width="260" height="56" fill="none" role="img" aria-label="MetricHawk">
+  <defs>
+    <linearGradient id="mh-dark-grad" x1="8" y1="8" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#078CF2" />
+      <stop offset="45%" stop-color="#0269D7" />
+      <stop offset="100%" stop-color="#4740D9" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="48" height="48" rx="12" fill="#071F42" stroke="#1F3EA7" stroke-width="1.5" />
+  <path d="M13 36L21 20L27 28L37 15L42 18L28 38L21 30L17 38L13 36Z" fill="url(#mh-dark-grad)" />
+  <circle cx="39.5" cy="16.5" r="2.4" fill="#FFFFFF" />
+  <text x="64" y="36" fill="#FFFFFF" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="26" font-weight="700" letter-spacing="-0.6">Metric<tspan fill="#078CF2">Hawk</tspan></text>
+</svg>

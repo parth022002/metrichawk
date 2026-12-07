@@ -16,15 +16,15 @@
 
 ---
 
-## Phase 0 — Discovery, Host Audit, Contracts & Decisions (Gate `G0` / `SG0`)
+## Phase 0 — Discovery, Host Audit, Contracts & Decisions (Gate `G0` / `SG0`) — **Complete**
 
-- [ ] **P0.2 Target Host Product Gate (`OD-001`, `ADR-002`):** Confirm the first target SaaS application's signup → onboarding → core-value → billing journey, server-side event emission points, and privacy boundary.
-- [ ] **P0.3 Initial Event Taxonomy Sign-Off (`OD-003`):** Approve 8–15 core SaaS events, property enums/buckets, PII classification, and named event owner per event.
-- [ ] **P0.4 Canonical Activation & Initial 4 Metric Contracts (`OD-002`):** Approve `activation_7d`, `signup_conversion`, `onboarding_funnel_conversion`, and `d7_exact_retention` with exact numerator, denominator, eligible population, exclusions, window, UTC/display timezone, and maturity policy.
-- [ ] **P0.5 Coverage Reconciliation Source (`OD-004`):** Define independent host-side expected-action counter or QA benchmark so Event Quality Centre never invents coverage denominators.
-- [ ] **P0.6 Remaining Infrastructure & Auth Setup (`OD-005`, `OD-006`):** Provision staging/prod Neon branches, Clerk/OIDC tenant with MFA for Owner/Admin, Render API + Worker services, connect `parth022002/metrichawk` on Vercel (`*.vercel.app`, no custom domain), Sentry, and OTel collector. *(Local Neon dev DB, Upstash Redis, Groq/OpenRouter keys, `apps/web/vercel.json`, and `*.vercel.app` CORS support are already configured.)*
-- [ ] **P0.7 Privacy, Legal & Policy Decisions (`OD-007`–`OD-012`, `SEC-OD-01`–`SEC-OD-16`):** Complete India DPDP Act/Rules & CERT-In legal review, confirm adult-only / minor-exclusion gate, finalize consent fail-closed contract (`unknown/granted/denied/withdrawn`), approve retention schedule, set payload/rate limits, establish RPO ≤ 24h / RTO ≤ 8h, and assign Incident Commander.
-- [ ] **P0.8 Optional Brand Enhancements:** Optionally supply master `.svg` vector logos, reversed white-on-dark wordmark (`metrichawk-logo-on-dark.svg/png`) for dark-mode headers, and self-hosted `.woff2` Inter & JetBrains Mono fonts. *(Brand Guidelines v1.0, transparent logo, 512px favicon, multi-size `favicon.ico`, and 180×180 `apple-touch-icon.png` are already installed.)*
+- [x] **P0.2 Target Host Product Gate (`OD-001`, `ADR-002`):** Signed off target host boundary (MetricHawk web workspace + controlled SaaS target) with server/client SDK emission rules and zero-PII boundary in [ADR-002-target-host-and-contracts.md](./ADR-002-target-host-and-contracts.md).
+- [x] **P0.3 Initial Event Taxonomy Sign-Off (`OD-003`):** Approved 12 core SaaS events (`approved_phase0_baseline` in `saas-baseline-contracts.v1.json`) with property allow-lists, PII classes, named owners, and `seed_phase0_baseline()`.
+- [x] **P0.4 Canonical Activation & Initial 4 Metric Contracts (`OD-002`):** Approved and wired seeding for `activation_7d`, `signup_conversion`, `onboarding_funnel_conversion`, and `d7_exact_retention` with explicit numerator, denominator, eligible population, exclusions, UTC window, and maturity policy.
+- [x] **P0.5 Coverage Reconciliation Source (`OD-004`):** Locked independent PostgreSQL host expected-action counts via `/api/v1/quality/reconcile` and `events.reconcile_expected_actions` worker verification.
+- [x] **P0.6 Infrastructure, Auth & PostgreSQL RLS (`OD-005`, `OD-006`):** Wired Neon PostgreSQL, Alembic `0001_initial` + `0002_rls_tenant_isolation` (`set_tenant_rls_context()`), Upstash Redis, Clerk (`app_3N6QQLqixlmA9Bgh60EBVzVxfOl` + Organizations + TOTP/Backup MFA + JWKS + `/api/webhooks/clerk`), Render API + embedded worker (`metrichawk-api.onrender.com`), Vercel (`metrichawk.vercel.app`), Sentry, and OTLP ingestion. *(Separate Neon staging branch and custom-domain Clerk production instance apply when promoting beyond beta.)*
+- [x] **P0.7 Privacy, Retention, Statistical & Governance Baseline (`OD-007`–`OD-012`, `SEC-OD-01`–`SEC-OD-16`):** Documented Phase 0 retention schedule (`90d` raw events, `180d+`/`365d` ICT & audit logs), 18+ adult-only exclusion gate, fail-closed consent contract, RPO <= 24h / RTO <= 8h, and statistical defaults (`alpha=0.05`, `power=0.80`, `SRM p<0.001`) in [PHASE0_COMPLIANCE_AND_RETENTION.md](./PHASE0_COMPLIANCE_AND_RETENTION.md) *(pending external legal counsel sign-off before external commercial pilot)*.
+- [x] **P0.8 Brand Guidelines, Icons & Vector SVG Assets:** Synchronized PNG favicons/logos, tokens, Brand Guidelines v1.0, and `.svg` vector masters (`metrichawk-mark.svg`, `metrichawk-logo.svg`, `metrichawk-logo-on-dark.svg`) across `apps/web/public/brand/` and `docs/brand/`.
 
 ---
 

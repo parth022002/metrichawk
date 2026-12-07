@@ -14,6 +14,7 @@ from metrichawk.db.models import (
 )
 from metrichawk.db.session import SessionLocal
 from metrichawk.ingestion.keys import generate_ingestion_key
+from metrichawk.metrics.contracts import seed_phase0_baseline
 
 WORKSPACE_ID = "11111111-1111-4111-8111-111111111111"
 PRODUCT_ID = "22222222-2222-4222-8222-222222222222"
@@ -98,6 +99,9 @@ def main() -> None:
             environment_id=ENVIRONMENT_ID, source="browser_sdk", key_prefix=prefix,
             key_hash=digest, status="active",
         ))
+        baseline_counts = seed_phase0_baseline(
+            db, workspace_id=WORKSPACE_ID, product_id=PRODUCT_ID, environment_id=ENVIRONMENT_ID
+        )
         db.commit()
     except Exception:
         db.rollback()
@@ -110,6 +114,7 @@ def main() -> None:
     print("Product:", PRODUCT_ID)
     print("Environment:", ENVIRONMENT_ID)
     print("Approved demo event schemas:", ", ".join(DEMO_SCHEMAS))
+    print("Phase 0 baseline seeded:", baseline_counts)
     print("\nONE-TIME DEVELOPMENT INGESTION KEY (store locally; it cannot be revealed again):")
     print(raw_key)
     print("\nThis is a local demo credential. Do not use it for staging or production.\n")
