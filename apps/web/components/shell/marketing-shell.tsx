@@ -13,11 +13,18 @@ import {
   FlaskConical,
   Layers3,
   Menu,
+  Sparkles,
   X,
 } from "lucide-react";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 
 const PLATFORM_MENU = [
+  {
+    href: "/app/intelligence",
+    label: "All-in-One Studio (Recommended)",
+    description: "Run all engines, ML, audits & AI briefs in one tab",
+    icon: Sparkles,
+  },
   {
     href: "/platform",
     label: "Platform Overview",

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import { MarketingShell } from "@/components/shell/marketing-shell";
-import { MarketingPageHero } from "@/components/marketing/page-hero";
+import { MarketingPageHero, MarketingBottomCta } from "@/components/marketing/page-hero";
 import { StatusPill } from "@/components/ui/status-badge";
 
 const TIERS = [
@@ -56,6 +56,7 @@ export default function PricingPage() {
   return (
     <MarketingShell>
       <MarketingPageHero
+        eyebrow="Plans & Licensing"
         title="Transparent plans built around measurement integrity"
         description="Start validating schemas and metric contracts immediately. Upgrade when your team is ready for production experimentation, SSO, and dedicated regional governance."
       />
@@ -114,6 +115,8 @@ export default function PricingPage() {
           </Link>
         </div>
       </section>
+
+      <MarketingBottomCta />
     </MarketingShell>
   );
 }

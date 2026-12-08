@@ -31,6 +31,7 @@ export default function TeamPage() {
     <WorkspaceShell>
       <PageHeader
         title="Team & role-based access"
+        engineTag="RBAC Governance"
         description="MetricHawk owns workspace RBAC regardless of identity provider. UI gating aids clarity; backend middleware enforces every boundary."
         action={<StatusPill label={`Simulating role: ${role}`} tone="info" />}
       />

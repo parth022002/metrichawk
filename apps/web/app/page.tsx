@@ -88,18 +88,24 @@ export default function LandingPage() {
 
               <div className="mt-8 flex flex-wrap items-center gap-3.5">
                 <Link
-                  href="/app"
+                  href="/app/intelligence"
                   className="inline-flex items-center gap-2 rounded-xl bg-[#0269D7] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-[#0269D7]/25 transition hover:bg-[#078CF2]"
                 >
-                  <span>Open workspace</span>
+                  <span>Open All-in-One Studio</span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>
                 <Link
-                  href="/docs"
+                  href="/app"
                   className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-5 py-3 text-sm font-semibold text-white transition hover:border-white/35 hover:bg-white/10"
                 >
+                  <span>Workspace overview</span>
+                </Link>
+                <Link
+                  href="/docs"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-[#CBD5E1] transition hover:border-white/30 hover:text-white"
+                >
                   <Code2 size={16} aria-hidden="true" />
-                  <span>API &amp; SDK docs</span>
+                  <span>Docs</span>
                 </Link>
               </div>
 
@@ -656,17 +662,17 @@ export default function LandingPage() {
             </div>
             <div className="flex flex-wrap gap-3">
               <Link
-                href="/app"
+                href="/app/intelligence"
                 className="inline-flex items-center gap-2 rounded-xl bg-[#0269D7] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-[#0269D7]/25 transition hover:bg-[#078CF2]"
               >
-                <span>Open workspace</span>
+                <span>Open All-in-One Studio</span>
                 <ArrowRight size={15} aria-hidden="true" />
               </Link>
               <Link
-                href="/docs"
+                href="/app"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
               >
-                <span>Read API &amp; SDK docs</span>
+                <span>Workspace overview</span>
               </Link>
             </div>
           </div>

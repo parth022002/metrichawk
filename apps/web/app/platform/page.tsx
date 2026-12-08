@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Activity, BookOpenCheck, FlaskConical, ClipboardCheck, Sparkles } from "lucide-react";
 import { MarketingShell } from "@/components/shell/marketing-shell";
-import { MarketingPageHero } from "@/components/marketing/page-hero";
+import { MarketingPageHero, MarketingBottomCta } from "@/components/marketing/page-hero";
 
 const MODULES = [
   {
@@ -50,6 +50,7 @@ export default function PlatformPage() {
   return (
     <MarketingShell>
       <MarketingPageHero
+        eyebrow="Platform Architecture"
         title="One connected measurement-assurance platform"
         description="MetricHawk links instrumentation quality, canonical metric governance, behavioural analysis, experiment preflight, and human-owned decision records into one traceable workflow."
         actions={[
@@ -85,6 +86,8 @@ export default function PlatformPage() {
           })}
         </div>
       </section>
+
+      <MarketingBottomCta />
     </MarketingShell>
   );
 }

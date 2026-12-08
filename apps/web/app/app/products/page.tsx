@@ -43,6 +43,7 @@ export default function ProductsPage() {
     <WorkspaceShell>
       <PageHeader
         title="Products & environments"
+        engineTag="Workspace Scope"
         description="Manage connected products, separate Development / Staging / Production environments, and verify instrumentation readiness."
       />
 

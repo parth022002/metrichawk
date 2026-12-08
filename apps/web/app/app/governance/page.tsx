@@ -23,6 +23,7 @@ export default function GovernancePage() {
     <WorkspaceShell>
       <PageHeader
         title="Governance, Audit & Privacy"
+        engineTag="Privacy & Retention"
         description="Immutable audit log, durable deletion & retention workflows, DPDP/CERT-In privacy controls, and formula-sanitized export history."
       />
 

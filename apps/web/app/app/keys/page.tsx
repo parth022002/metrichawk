@@ -29,6 +29,7 @@ export default function IngestionKeysPage() {
     <WorkspaceShell>
       <PageHeader
         title="Ingestion keys"
+        engineTag="Key Management"
         description="Environment-scoped, write-only credentials. Raw secrets are displayed once at creation and stored solely as keyed cryptographic hashes."
         action={
           <div className="flex items-center gap-2">

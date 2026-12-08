@@ -1,11 +1,12 @@
 import { FlaskConical, ShieldAlert, Sparkles } from "lucide-react";
 import { MarketingShell } from "@/components/shell/marketing-shell";
-import { MarketingPageHero } from "@/components/marketing/page-hero";
+import { MarketingPageHero, MarketingBottomCta } from "@/components/marketing/page-hero";
 
 export default function PlatformExperimentIntegrityPage() {
   return (
     <MarketingShell>
       <MarketingPageHero
+        eyebrow="Causal Experimentation"
         title="Experiment Integrity, Preflight & Bounded Analysis"
         description="Keep assignment, exposure, and outcome separate. Validate every experiment with HawkGuard-SRM++ and HawkGate-ITT before interpreting a single lift number."
         actions={[
@@ -16,7 +17,7 @@ export default function PlatformExperimentIntegrityPage() {
 
       <section className="mx-auto max-w-[1280px] px-5 py-14 md:px-8">
         <div className="grid gap-6 md:grid-cols-3">
-          <div className="surface-card p-7">
+          <div className="surface-card-interactive p-7">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF3F2] text-[#B42318]">
               <ShieldAlert size={20} aria-hidden="true" />
             </div>
@@ -26,7 +27,7 @@ export default function PlatformExperimentIntegrityPage() {
               Standardized Mean Difference checks to catch canceling assignment faults.
             </p>
           </div>
-          <div className="surface-card p-7">
+          <div className="surface-card-interactive p-7">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF8FF] text-[#0753BE]">
               <FlaskConical size={20} aria-hidden="true" />
             </div>
@@ -36,7 +37,7 @@ export default function PlatformExperimentIntegrityPage() {
               pre-exposure variance reduction.
             </p>
           </div>
-          <div className="surface-card p-7">
+          <div className="surface-card-interactive p-7">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-[#4740D9]">
               <Sparkles size={20} aria-hidden="true" />
             </div>
@@ -48,6 +49,8 @@ export default function PlatformExperimentIntegrityPage() {
           </div>
         </div>
       </section>
+
+      <MarketingBottomCta />
     </MarketingShell>
   );
 }

@@ -1,11 +1,12 @@
 import { AlertTriangle, CheckCircle2, Clock, Lock } from "lucide-react";
 import { MarketingShell } from "@/components/shell/marketing-shell";
-import { MarketingPageHero } from "@/components/marketing/page-hero";
+import { MarketingPageHero, MarketingBottomCta } from "@/components/marketing/page-hero";
 
 export default function PlatformEventQualityPage() {
   return (
     <MarketingShell>
       <MarketingPageHero
+        eyebrow="Instrumentation & Drift"
         title="Event Quality Centre & HawkTrace Diagnostics"
         description="Replace opaque tracking scores with inspectable schema diagnostics, versioned contracts, PII quarantine, and automated downstream blast-radius propagation."
         actions={[
@@ -44,7 +45,7 @@ export default function PlatformEventQualityPage() {
           ].map((item) => {
             const Icon = item.icon;
             return (
-              <div key={item.title} className="surface-card p-6">
+              <div key={item.title} className="surface-card-interactive p-6">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF8FF] text-[#0753BE]">
                     <Icon size={19} aria-hidden="true" />
@@ -58,6 +59,8 @@ export default function PlatformEventQualityPage() {
           })}
         </div>
       </section>
+
+      <MarketingBottomCta />
     </MarketingShell>
   );
 }

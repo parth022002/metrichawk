@@ -1,16 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import {
   Activity,
-  BarChart3,
+  AlertTriangle,
+  ArrowUpRight,
   Check,
   CheckCircle2,
+  ClipboardCheck,
   Copy,
+  FlaskConical,
   GitBranch,
   Globe,
-  Network,
   Play,
   ShieldAlert,
   ShieldCheck,
@@ -30,7 +33,7 @@ import {
 } from "recharts";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { PageHeader } from "@/components/page-header";
-import { StatusPill } from "@/components/ui/status-badge";
+import { EventStatusBadge, StatusPill } from "@/components/ui/status-badge";
 import { useWorkspace } from "@/components/workspace-context";
 import { apiRequest } from "@/lib/api-client";
 import {
@@ -46,7 +49,27 @@ import {
   runHawkGuardSRMPlus,
 } from "@/lib/algorithms/engines";
 
-type LabTab = "unified" | "webaudit" | "ml_forecast" | "attribution" | "bandit";
+type StudioTab =
+  | "unified"
+  | "webaudit"
+  | "quality_metrics"
+  | "ml_forecast"
+  | "experiments_attr"
+  | "decisions_privacy";
+
+const STUDIO_TABS: Array<{
+  id: StudioTab;
+  label: string;
+  helper: string;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+}> = [
+  { id: "unified", label: "1. Auto-Pilot", helper: "Run all 5 engines in 1 click", icon: GitBranch },
+  { id: "webaudit", label: "2. Web Audit & SDK", helper: "Scan site & smoke-test events", icon: Globe },
+  { id: "quality_metrics", label: "3. Quality & Metrics", helper: "Fix faults, drift & KPI rules", icon: Activity },
+  { id: "ml_forecast", label: "4. Health & ML", helper: "Trends, funnels & sBG cohorts", icon: Sparkles },
+  { id: "experiments_attr", label: "5. Experiments & ROI", helper: "SRM, CUPAC, Attribution & MAB", icon: FlaskConical },
+  { id: "decisions_privacy", label: "6. AI Briefs & Privacy", helper: "Verify claims & audit logs", icon: ClipboardCheck },
+];
 
 const SAMPLE_HTML_METRICHAWK = `<!DOCTYPE html>
 <html>
@@ -88,16 +111,62 @@ const JOURNEYS = [
 ];
 
 const LOGISTIC_DRIVERS = [
-  { feature: "first_analysis_latency_under_10m", logOdds: 1.42, oddsRatio: "4.14x", impact: "Positive driver" },
-  { feature: "schema_contracts_approved_gt_2", logOdds: 1.18, oddsRatio: "3.25x", impact: "Positive driver" },
-  { feature: "docs_api_viewed_day1", logOdds: 0.74, oddsRatio: "2.10x", impact: "Positive driver" },
-  { feature: "missing_property_faults_day1", logOdds: -0.96, oddsRatio: "0.38x", impact: "Churn risk" },
+  { feature: "first_analysis_latency_under_10m", logOdds: 1.42, oddsRatio: "4.14x", impact: "Strong activation driver" },
+  { feature: "schema_contracts_approved_gt_2", logOdds: 1.18, oddsRatio: "3.25x", impact: "Positive retention driver" },
+  { feature: "docs_api_viewed_day1", logOdds: 0.74, oddsRatio: "2.10x", impact: "Positive activation driver" },
+  { feature: "missing_property_faults_day1", logOdds: -0.96, oddsRatio: "0.38x", impact: "Telemetry churn risk" },
 ];
 
-export default function IntelligenceLabPage() {
-  const { apiOnline, experiments, activeProduct } = useWorkspace();
+const SDK_SNIPPET = `import { MetricHawkClient } from "@metrichawk/sdk";
+
+const client = new MetricHawkClient({
+  ingestionUrl: process.env.NEXT_PUBLIC_API_BASE_URL!,
+  writeKey: process.env.NEXT_PUBLIC_METRICHAWK_WRITE_KEY!,
+});
+
+client.setConsent({ analytics: true });
+await client.track("first_analysis_completed", {
+  analysis_type: "funnel_audit",
+  status: "completed",
+  duration_bucket: "30_60s",
+  model_tier: "standard",
+}, 2);
+await client.flush();`;
+
+export default function AllInOneStudioPage() {
+  const {
+    apiOnline,
+    activeProduct,
+    environment,
+    experiments,
+    qualityIssues,
+    metrics,
+    healthSeries,
+    funnelSteps,
+    decisions,
+    auditLog,
+    keys,
+    role,
+    acknowledgeQualityIssue,
+    simulateSmokeTest,
+  } = useWorkspace();
   const { getToken } = useAuth();
-  const [tab, setTab] = useState<LabTab>("unified");
+  const [tab, setTab] = useState<StudioTab>("unified");
+
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get("tab");
+    if (
+      param === "unified" ||
+      param === "webaudit" ||
+      param === "quality_metrics" ||
+      param === "ml_forecast" ||
+      param === "experiments_attr" ||
+      param === "decisions_privacy"
+    ) {
+      setTab(param);
+    }
+  }, []);
+
   const [simulateSchemaFault, setSimulateSchemaFault] = useState(false);
   const [unifiedRunning, setUnifiedRunning] = useState(false);
   const [liveBackendUnified, setLiveBackendUnified] = useState<{
@@ -116,7 +185,7 @@ export default function IntelligenceLabPage() {
     aiVerified: boolean;
   } | null>(null);
 
-  // 1. HawkAudit-Web state
+  // Tab 2: HawkAudit-Web & SDK state
   const [targetUrl, setTargetUrl] = useState("https://metrichawk.vercel.app");
   const [htmlInput, setHtmlInput] = useState(SAMPLE_HTML_LEGACY_AUTOCAPTURE);
   const [auditLoading, setAuditLoading] = useState(false);
@@ -130,11 +199,104 @@ export default function IntelligenceLabPage() {
     candidateSchemas: Array<{ label: string; eventName: string }>;
   } | null>(null);
   const [copiedSchema, setCopiedSchema] = useState(false);
+  const [copiedSdk, setCopiedSdk] = useState(false);
+  const [smokeResult, setSmokeResult] = useState<{
+    status: "accepted" | "duplicate" | "rejected";
+    code: string;
+    message: string;
+  } | null>(null);
+
+  // Tab 3: Drift PSI state
+  const [driftSeverityMode, setDriftSeverityMode] = useState<"healthy" | "drifted">("healthy");
+
+  // Tab 4: sBG ML Forecast state
+  const [d1Retention, setD1Retention] = useState(64);
+  const sbgCurve = useMemo(() => {
+    const d2 = Math.max(20, Math.round(d1Retention * 0.78));
+    const d3 = Math.max(15, Math.round(d2 * 0.85));
+    return computeSbgCohortForecast([100, d1Retention, d2, d3], 12);
+  }, [d1Retention]);
+
+  // Tab 5: Experiments + Attribution + Bandit state
+  const [selectedExpId, setSelectedExpId] = useState(experiments[0]?.id ?? "");
+  const [blendLambda, setBlendLambda] = useState(0.55);
+  const [paidReliability, setPaidReliability] = useState(0.75);
+  const [ctrlConv, setCtrlConv] = useState(184);
+  const [trtConv, setTrtConv] = useState(248);
+  const [guardrailFloor, setGuardrailFloor] = useState(0.1);
+
+  // Tab 6: AI Claim checker state
+  const [customAiDraft, setCustomAiDraft] = useState(
+    "Treatment increased activation by +4.35 pp (from 30.05% to 34.4%, p=0.0044), with CACE adjusted lift at +4.96 pp and mSPRT always-valid p=0.0027."
+  );
 
   const clientAudit = useMemo(
     () => liveAuditResult ?? auditHtmlInstrumentationClient(targetUrl, htmlInput),
     [htmlInput, liveAuditResult, targetUrl]
   );
+
+  const activeExperiment = useMemo(
+    () => experiments.find((e) => e.id === selectedExpId) ?? experiments[0],
+    [experiments, selectedExpId]
+  );
+
+  const driftCheck = useMemo(
+    () =>
+      computeHawkDriftPSI(
+        "first_analysis_completed",
+        "model_tier",
+        { standard: 720, pro: 230, enterprise: 50 },
+        driftSeverityMode === "drifted"
+          ? { standard: 190, pro: 765, enterprise: 45 }
+          : { standard: 640, pro: 305, enterprise: 55 }
+      ),
+    [driftSeverityMode]
+  );
+
+  const activeExpDiagnostics = useMemo(() => {
+    if (!activeExperiment) return null;
+    const srm = runHawkGuardSRMPlus(activeExperiment);
+    const itt = computeHawkGateITT(activeExperiment);
+    const cuped = computeHawkVarianceCUPED(itt, 0.68, srm.overallPreflight === "BLOCKED" ? 0.14 : 0.02);
+    const seq = computeHawkPeekSequential(
+      [
+        { label: "D4", controlN: 1200, treatmentN: 1200, controlConv: 360, treatmentConv: 408 },
+        { label: "D9", controlN: 2600, treatmentN: 2600, controlConv: 780, treatmentConv: 889 },
+        { label: "D14", controlN: 3840, treatmentN: 3862, controlConv: 1152, treatmentConv: 1321 },
+      ],
+      3862
+    );
+    return { srm, itt, cuped, seq };
+  }, [activeExperiment]);
+
+  const attributionRows = useMemo(
+    () => computeMarkovShapleyAttribution(JOURNEYS, blendLambda, { "LinkedIn Paid": paidReliability }),
+    [blendLambda, paidReliability]
+  );
+
+  const banditArms = useMemo(
+    () =>
+      computeBanditAllocation(
+        [
+          { name: "Control Baseline", trials: 1000, conversions: ctrlConv },
+          { name: "Guided Checklist v2", trials: 1000, conversions: trtConv },
+          { name: "Interactive Quickstart", trials: 1000, conversions: 215 },
+        ],
+        guardrailFloor
+      ),
+    [ctrlConv, guardrailFloor, trtConv]
+  );
+
+  const customAiVerification = useMemo(() => {
+    if (!activeExperiment || !activeExpDiagnostics) return null;
+    return compileHawkVerifyAI(
+      customAiDraft,
+      activeExperiment,
+      activeExpDiagnostics.itt,
+      activeExpDiagnostics.srm.overallPreflight,
+      [1, driftCheck.psi, activeExpDiagnostics.cuped.varianceReductionPct, activeExpDiagnostics.seq.latestAlwaysValidP]
+    );
+  }, [activeExpDiagnostics, activeExperiment, customAiDraft, driftCheck.psi]);
 
   const localUnified = useMemo(() => {
     const exp = experiments[0];
@@ -278,48 +440,12 @@ export default function IntelligenceLabPage() {
         })),
       });
     } catch (err) {
-      setAuditError(err instanceof Error ? err.message : "Live crawl blocked or unavailable; showing HTML snapshot audit.");
+      setAuditError(err instanceof Error ? err.message : "Live crawl unavailable; showing HTML snapshot audit.");
       setLiveAuditResult(auditHtmlInstrumentationClient(targetUrl, htmlInput));
     } finally {
       setAuditLoading(false);
     }
   };
-
-  // 2. sBG ML Forecast state
-  const [d1Retention, setD1Retention] = useState(64);
-  const sbgCurve = useMemo(() => {
-    const d2 = Math.max(20, Math.round(d1Retention * 0.78));
-    const d3 = Math.max(15, Math.round(d2 * 0.85));
-    return computeSbgCohortForecast([100, d1Retention, d2, d3], 12);
-  }, [d1Retention]);
-
-  // 3. Markov + Shapley Attribution state
-  const [blendLambda, setBlendLambda] = useState(0.55);
-  const [paidReliability, setPaidReliability] = useState(0.75);
-  const attributionRows = useMemo(
-    () =>
-      computeMarkovShapleyAttribution(JOURNEYS, blendLambda, {
-        "LinkedIn Paid": paidReliability,
-      }),
-    [blendLambda, paidReliability]
-  );
-
-  // 4. Bandit MAB state
-  const [ctrlConv, setCtrlConv] = useState(184);
-  const [trtConv, setTrtConv] = useState(248);
-  const [guardrailFloor, setGuardrailFloor] = useState(0.10);
-  const banditArms = useMemo(
-    () =>
-      computeBanditAllocation(
-        [
-          { name: "Control Baseline", trials: 1000, conversions: ctrlConv },
-          { name: "Guided Checklist v2", trials: 1000, conversions: trtConv },
-          { name: "Interactive Quickstart", trials: 1000, conversions: 215 },
-        ],
-        guardrailFloor
-      ),
-    [ctrlConv, guardrailFloor, trtConv]
-  );
 
   const generatedContractJson = useMemo(
     () =>
@@ -328,11 +454,7 @@ export default function IntelligenceLabPage() {
           event_name: s.eventName,
           version: 1,
           source_cta: s.label,
-          schema: {
-            type: "object",
-            additionalProperties: false,
-            required: ["surface", "cta_variant"],
-          },
+          schema: { type: "object", additionalProperties: false, required: ["surface", "cta_variant"] },
         })),
         null,
         2
@@ -340,65 +462,87 @@ export default function IntelligenceLabPage() {
     [clientAudit.candidateSchemas]
   );
 
+  const activeEnvKeys = keys.filter((k) => k.environment_kind === environment && k.status === "active");
+  const openFaults = qualityIssues.filter((q) => q.acknowledgement !== "resolved");
+
   return (
     <WorkspaceShell>
       <PageHeader
-        title="Intelligence, ML & Web Audit Lab"
-        engineTag="ML + Marketing + Web Scraper"
-        description="Run SSRF-safe public site instrumentation audits (HawkAudit-Web), Shifted-Beta-Geometric retention forecasts, Markov-Shapley attribution, and SRM-safe bandits."
+        eyebrow="All-in-One Platform Studio"
+        title="Complete Product Intelligence in One Tab"
+        engineTag="6-in-1 Unified Suite"
+        description="Everything in MetricHawk—website audits, event quality, KPIs, ML cohort forecasts, experiment preflight, channel ROI, and AI briefs—organized into 6 simple tabs anyone can operate effortlessly."
+        showHubTabs={false}
+        action={
+          <button
+            type="button"
+            disabled={unifiedRunning}
+            onClick={() => {
+              setTab("unified");
+              void executeLiveUnifiedBackend();
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#0753BE] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0269D7] disabled:opacity-50"
+          >
+            <Play size={14} aria-hidden="true" />
+            <span>{unifiedRunning ? "Running All Engines..." : "Run Complete Check"}</span>
+          </button>
+        }
       />
 
-      {/* Lab Selector Tabs */}
-      <div className="mb-6 flex flex-wrap gap-2 border-b border-[#E4E7EC] pb-3" role="tablist" aria-label="Intelligence modules">
-        {[
-          { id: "unified" as const, label: "0. Unified Pipeline & AI Synthesis", icon: GitBranch },
-          { id: "webaudit" as const, label: "1. Web Scraper & Schema Audit", icon: Globe },
-          { id: "ml_forecast" as const, label: "2. sBG Cohort ML & Propensity", icon: Sparkles },
-          { id: "attribution" as const, label: "3. Markov-Shapley Attribution", icon: Network },
-          { id: "bandit" as const, label: "4. Bandit MAB Allocator", icon: BarChart3 },
-        ].map((item) => {
+      {/* Unified 6-Tab Navigation Strip */}
+      <div className="mb-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" role="tablist" aria-label="All-in-One Studio tabs">
+        {STUDIO_TABS.map((item) => {
           const Icon = item.icon;
+          const active = tab === item.id;
           return (
             <button
               key={item.id}
               type="button"
               role="tab"
-              aria-selected={tab === item.id}
+              aria-selected={active}
               onClick={() => setTab(item.id)}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                tab === item.id
-                  ? "bg-[#0753BE] text-white"
-                  : "border border-[#E4E7EC] bg-white text-[#344054] hover:bg-[#F7F9FC]"
+              className={`flex flex-col items-start rounded-xl border p-3 text-left transition ${
+                active
+                  ? "border-[#0753BE] bg-[#0753BE] text-white shadow-md shadow-[#0753BE]/15"
+                  : "border-[#E4E7EC] bg-white text-[#101828] hover:border-[#93C5FD] hover:bg-[#F7F9FC]"
               }`}
             >
-              <Icon size={14} aria-hidden="true" />
-              <span>{item.label}</span>
+              <div className="flex w-full items-center justify-between gap-2">
+                <Icon size={15} className={active ? "text-white" : "text-[#0753BE]"} aria-hidden="true" />
+                <span className={`font-mono text-[10px] font-semibold ${active ? "text-[#BFDBFE]" : "text-[#667085]"}`}>
+                  {active ? "ACTIVE" : "OPEN"}
+                </span>
+              </div>
+              <span className="mt-2 text-xs font-bold leading-4">{item.label}</span>
+              <span className={`mt-0.5 text-[11px] leading-4 ${active ? "text-[#DBEAFE]" : "text-[#667085]"}`}>
+                {item.helper}
+              </span>
             </button>
           );
         })}
       </div>
 
-      {/* Tab 0: Unified 5-Stage Synchronized Orchestrator */}
+      {/* TAB 1: Auto-Pilot (Unified 5-Stage Orchestrator) */}
       {tab === "unified" && (
         <div className="space-y-6">
-          <section className="surface-card p-5">
+          <section className="surface-card p-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E7EC] pb-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-sm font-bold text-[#061125]">
-                    Synchronized 5-Stage Intelligence &amp; Integrity Pipeline
+                  <h2 className="font-display text-base font-bold text-[#061125]">
+                    Full-Stack Auto-Pilot ({activeProduct.name} · {environment})
                   </h2>
                   <StatusPill
-                    label={activeUnified.preflight === "BLOCKED" ? "Gate BLOCKED (Propagated)" : "All 5 Stages Synchronized"}
+                    label={activeUnified.preflight === "BLOCKED" ? "Gate BLOCKED (Safe Hold)" : "All 5 Stages Healthy"}
                     tone={activeUnified.preflight === "BLOCKED" ? "danger" : "success"}
                   />
                 </div>
-                <p className="mt-1 text-xs text-[#667085]">
-                  Executes Quality → ML Cohorts → Causal Experimentation (SRM++/ITT/CUPAC/mSPRT) → Telemetry-Weighted Attribution → HawkVerify-AI in one deterministic dependency chain.
+                <p className="mt-1 text-xs text-[#475467]">
+                  In plain English: We verify that tracking is clean first, then forecast retention, validate A/B lift, weight channel ROI, and compile a fact-checked brief.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -411,7 +555,7 @@ export default function IntelligenceLabPage() {
                       : "border-[#E4E7EC] bg-[#F7F9FC] text-[#344054] hover:bg-white"
                   }`}
                 >
-                  {simulateSchemaFault ? "Clear Stage 1 Fault" : "Simulate Stage 1 Fault"}
+                  {simulateSchemaFault ? "Reset Fault Simulation" : "Test Fault Protection"}
                 </button>
                 <button
                   type="button"
@@ -420,324 +564,465 @@ export default function IntelligenceLabPage() {
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#0753BE] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0269D7] disabled:opacity-50"
                 >
                   <Play size={13} aria-hidden="true" />
-                  <span>{unifiedRunning ? "Running Pipeline..." : apiOnline ? "Run Unified Backend" : "Run Synchronized Pipeline"}</span>
+                  <span>{unifiedRunning ? "Syncing..." : apiOnline ? "Sync Live Backend" : "Run Full Check"}</span>
                 </button>
               </div>
             </div>
 
             <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+              <button
+                type="button"
+                onClick={() => setTab("quality_metrics")}
+                className="surface-card-interactive p-4 text-left"
+              >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold uppercase text-[#667085]">Stage 1 · Quality</span>
+                  <span className="font-mono text-[10px] font-bold uppercase text-[#667085]">1 · Data Trust</span>
                   <StatusPill label={activeUnified.stage1Status} tone={activeUnified.stage1Status === "VALID" ? "success" : "danger"} />
                 </div>
-                <p className="mt-2 font-mono text-xl font-bold text-[#061125] tabular-nums">PSI {activeUnified.psi}</p>
-                <p className="mt-1 text-[11px] text-[#667085]">Drives channel reliability &amp; downstream locks</p>
-              </div>
+                <p className="mt-2 font-mono text-2xl font-bold text-[#061125] tabular-nums">PSI {activeUnified.psi}</p>
+                <p className="mt-1 text-[11px] text-[#667085]">Click to inspect events &amp; KPIs →</p>
+              </button>
 
-              <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+              <button
+                type="button"
+                onClick={() => setTab("ml_forecast")}
+                className="surface-card-interactive p-4 text-left"
+              >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold uppercase text-[#667085]">Stage 2 · Cohorts ML</span>
+                  <span className="font-mono text-[10px] font-bold uppercase text-[#667085]">2 · ML Retention</span>
                   <StatusPill label={activeUnified.stage1Status === "VALID" ? "Valid" : "Provisional"} tone={activeUnified.stage1Status === "VALID" ? "info" : "warning"} />
                 </div>
-                <p className="mt-2 font-mono text-xl font-bold text-[#061125] tabular-nums">{activeUnified.sbgPeriods}p LTV</p>
-                <p className="mt-1 text-[11px] text-[#667085]">L2 Propensity ROC-AUC {activeUnified.propensityAuc}</p>
-              </div>
+                <p className="mt-2 font-mono text-2xl font-bold text-[#061125] tabular-nums">{activeUnified.sbgPeriods}p LTV</p>
+                <p className="mt-1 text-[11px] text-[#667085]">AUC {activeUnified.propensityAuc} · View curves →</p>
+              </button>
 
-              <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+              <button
+                type="button"
+                onClick={() => setTab("experiments_attr")}
+                className="surface-card-interactive p-4 text-left"
+              >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold uppercase text-[#667085]">Stage 3 · Causal</span>
-                  <StatusPill label={activeUnified.cupacApplied ? "CUPAC Active" : "Suppressed"} tone={activeUnified.cupacApplied ? "success" : "danger"} />
+                  <span className="font-mono text-[10px] font-bold uppercase text-[#667085]">3 · Experiment Lift</span>
+                  <StatusPill label={activeUnified.cupacApplied ? "CUPAC Active" : "Blocked"} tone={activeUnified.cupacApplied ? "success" : "danger"} />
                 </div>
-                <p className="mt-2 font-mono text-xl font-bold text-[#0753BE] tabular-nums">
-                  {activeUnified.cupacVrPct > 0 ? `-${activeUnified.cupacVrPct}% Var` : "0% (Gated)"}
+                <p className="mt-2 font-mono text-2xl font-bold text-[#0753BE] tabular-nums">
+                  {activeUnified.cupacVrPct > 0 ? `-${activeUnified.cupacVrPct}% Var` : "Paused"}
                 </p>
-                <p className="mt-1 text-[11px] text-[#667085]">mSPRT always-valid p = {activeUnified.alwaysValidP}</p>
-              </div>
+                <p className="mt-1 text-[11px] text-[#667085]">Always-valid p={activeUnified.alwaysValidP} →</p>
+              </button>
 
-              <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+              <button
+                type="button"
+                onClick={() => setTab("experiments_attr")}
+                className="surface-card-interactive p-4 text-left"
+              >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold uppercase text-[#667085]">Stage 4 · Attribution</span>
-                  <StatusPill label="Telemetry Weighted" tone="violet" />
+                  <span className="font-mono text-[10px] font-bold uppercase text-[#667085]">4 · Channel ROI</span>
+                  <StatusPill label="Quality Weighted" tone="violet" />
                 </div>
-                <p className="mt-2 font-mono text-xl font-bold text-[#061125] tabular-nums">{activeUnified.topChannelPct}%</p>
-                <p className="mt-1 text-[11px] text-[#667085]">Top driver: {activeUnified.topChannel}</p>
-              </div>
+                <p className="mt-2 font-mono text-2xl font-bold text-[#061125] tabular-nums">{activeUnified.topChannelPct}%</p>
+                <p className="mt-1 text-[11px] text-[#667085]">Top driver: {activeUnified.topChannel} →</p>
+              </button>
             </div>
           </section>
 
-          <section className="surface-card p-5">
+          <section className="surface-card p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
               <div className="flex items-center gap-2">
                 <Sparkles size={16} className="text-[#4740D9]" />
-                <h2 className="text-sm font-bold text-[#061125]">
-                  Stage 5 · HawkVerify-AI Integrated Executive Synthesis
-                </h2>
+                <h2 className="font-display text-base font-bold text-[#061125]">5 · Verified Executive Summary</h2>
               </div>
               <div className="flex items-center gap-2">
                 <span className="font-mono text-[11px] text-[#667085]">{activeUnified.runId}</span>
                 <StatusPill
-                  label={activeUnified.aiVerified ? "100% Evidence Reconciled" : "Blocked Claim"}
+                  label={activeUnified.aiVerified ? "100% Fact-Checked" : "Blocked Claim"}
                   tone={activeUnified.aiVerified ? "success" : "danger"}
                 />
               </div>
             </div>
 
-            <div className="mt-4 rounded-xl border border-[#E4E7EC] bg-[#060F23] p-4 text-sm leading-6 text-[#E2E8F0]">
+            <div className="mt-4 rounded-xl border border-[#1E293B] bg-[#060F23] p-5 text-sm leading-7 text-[#E2E8F0]">
               <p>{activeUnified.aiSummary}</p>
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3 font-mono text-[11px] text-[#7DD3FC]">
-                <CheckCircle2 size={13} className="text-emerald-400" />
-                <span>Every numerical token reconciled to {activeUnified.runId} · Preflight: {activeUnified.preflight}</span>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 font-mono text-[11px] text-[#7DD3FC]">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 size={13} className="text-emerald-400" />
+                  Every metric reconciled to {activeUnified.runId} · Preflight: {activeUnified.preflight}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTab("decisions_privacy")}
+                  className="text-white underline hover:text-[#7DD3FC]"
+                >
+                  Open Claim Verifier →
+                </button>
               </div>
             </div>
           </section>
         </div>
       )}
 
-      {/* Tab 1: HawkAudit-Web */}
+      {/* TAB 2: Website Audit & SDK Setup */}
       {tab === "webaudit" && (
-        <div className="grid gap-6 xl:grid-cols-[1.05fr_1fr]">
-          <section className="surface-card p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
-              <div>
-                <h2 className="text-sm font-bold text-[#061125]">HawkAudit-Web — Public Site Tracker &amp; Contract Scraper</h2>
-                <p className="text-xs text-[#667085]">
-                  Enforces private-IP SSRF guard, robots.txt checks, zero PII capture, and zero login/CAPTCHA bypass.
-                </p>
-              </div>
-              <StatusPill label="SSRF + robots.txt Safe" tone="success" />
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div className="flex flex-wrap gap-2">
-                <input
-                  type="url"
-                  aria-label="Public URL to audit"
-                  value={targetUrl}
-                  onChange={(e) => setTargetUrl(e.target.value)}
-                  placeholder="https://your-saas-site.com"
-                  className="min-w-[240px] flex-1 rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-3 py-2 font-mono text-xs text-[#061125]"
-                />
-                <button
-                  type="button"
-                  disabled={auditLoading}
-                  onClick={runLiveCrawl}
-                  className="rounded-lg bg-[#0753BE] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0269D7] disabled:opacity-50"
-                >
-                  {auditLoading ? "Auditing..." : apiOnline ? "Crawl live URL" : "Audit HTML snapshot"}
-                </button>
+        <div className="space-y-6">
+          <div className="grid gap-6 xl:grid-cols-[1.05fr_1fr]">
+            <section className="surface-card space-y-4 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
+                <div>
+                  <h2 className="text-sm font-bold text-[#061125]">HawkAudit-Web — Public Site Tracker &amp; Contract Scanner</h2>
+                  <p className="text-xs text-[#667085]">
+                    Paste any public URL to detect trackers, consent gates, and auto-generate clean tracking schemas.
+                  </p>
+                </div>
+                <StatusPill label="SSRF + robots.txt Safe" tone="success" />
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold text-[#667085]">Preset DOM snapshots:</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLiveAuditResult(null);
-                    setTargetUrl("https://metrichawk.vercel.app");
-                    setHtmlInput(SAMPLE_HTML_METRICHAWK);
-                  }}
-                  className="rounded-md border border-[#E4E7EC] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#061125] hover:bg-[#F7F9FC]"
-                >
-                  MetricHawk Clean SDK
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLiveAuditResult(null);
-                    setTargetUrl("https://legacy-crm-demo.example.com");
-                    setHtmlInput(SAMPLE_HTML_LEGACY_AUTOCAPTURE);
-                  }}
-                  className="rounded-md border border-[#E4E7EC] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#061125] hover:bg-[#F7F9FC]"
-                >
-                  Autocapture + Multi-Tag Funnel
-                </button>
-              </div>
+              <div className="space-y-3 text-xs">
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="url"
+                    aria-label="Public URL to audit"
+                    value={targetUrl}
+                    onChange={(e) => setTargetUrl(e.target.value)}
+                    placeholder="https://your-saas-site.com"
+                    className="min-w-[220px] flex-1 rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-3 py-2 font-mono text-xs text-[#061125]"
+                  />
+                  <button
+                    type="button"
+                    disabled={auditLoading}
+                    onClick={runLiveCrawl}
+                    className="rounded-lg bg-[#0753BE] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0269D7] disabled:opacity-50"
+                  >
+                    {auditLoading ? "Auditing..." : apiOnline ? "Scan Live URL" : "Audit Snapshot"}
+                  </button>
+                </div>
 
-              <div>
-                <label htmlFor="audit-html" className="block font-semibold text-[#344054]">
-                  Public HTML Markup / Sandbox Snapshot
-                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold text-[#667085]">Presets:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLiveAuditResult(null);
+                      setTargetUrl("https://metrichawk.vercel.app");
+                      setHtmlInput(SAMPLE_HTML_METRICHAWK);
+                    }}
+                    className="rounded-md border border-[#E4E7EC] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#061125] hover:bg-[#F7F9FC]"
+                  >
+                    Clean SDK Example
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLiveAuditResult(null);
+                      setTargetUrl("https://legacy-crm-demo.example.com");
+                      setHtmlInput(SAMPLE_HTML_LEGACY_AUTOCAPTURE);
+                    }}
+                    className="rounded-md border border-[#E4E7EC] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#061125] hover:bg-[#F7F9FC]"
+                  >
+                    Legacy Autocapture Example
+                  </button>
+                </div>
+
                 <textarea
-                  id="audit-html"
-                  rows={8}
+                  aria-label="HTML markup snapshot"
+                  rows={7}
                   value={htmlInput}
                   onChange={(e) => {
                     setLiveAuditResult(null);
                     setHtmlInput(e.target.value);
                   }}
-                  className="mt-1.5 w-full rounded-lg border border-[#E4E7EC] bg-[#060F23] p-3 font-mono text-[11px] leading-5 text-[#E2E8F0]"
+                  className="w-full rounded-lg border border-[#E4E7EC] bg-[#060F23] p-3 font-mono text-[11px] leading-5 text-[#E2E8F0]"
+                />
+                {auditError && (
+                  <p className="rounded-lg border border-amber-200 bg-[#FFFAEB] px-3 py-2 text-[11px] text-[#B54708]">
+                    {auditError}
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <section className="surface-card space-y-4 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
+                <div>
+                  <h2 className="text-sm font-bold text-[#061125]">Audit Results &amp; Candidate Event Contracts</h2>
+                  <p className="truncate font-mono text-[11px] text-[#667085]">{clientAudit.title}</p>
+                </div>
+                <StatusPill
+                  label={clientAudit.autocaptureRisk ? "Autocapture Risk" : "Clean Explicit Stack"}
+                  tone={clientAudit.autocaptureRisk ? "danger" : "success"}
                 />
               </div>
 
-              {auditError && (
-                <p className="rounded-lg border border-amber-200 bg-[#FFFAEB] px-3 py-2 text-[11px] text-[#B54708]">
-                  {auditError}
-                </p>
-              )}
-            </div>
-          </section>
-
-          <section className="surface-card p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
-              <div>
-                <h2 className="text-sm font-bold text-[#061125]">Audit Findings &amp; Synthesized Contracts</h2>
-                <p className="truncate font-mono text-[11px] text-[#667085]">{clientAudit.title}</p>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3">
+                  <span className="text-[11px] text-[#667085]">Detected Scripts</span>
+                  <p className="mt-1 font-mono text-lg font-bold text-[#061125]">{clientAudit.detectedTrackers.length}</p>
+                </div>
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3">
+                  <span className="text-[11px] text-[#667085]">Consent Gate</span>
+                  <p className="mt-1 font-mono text-sm font-bold">
+                    {clientAudit.consentGateDetected ? (
+                      <span className="inline-flex items-center gap-1 text-[#15803D]">
+                        <ShieldCheck size={14} /> Detected
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[#B42318]">
+                        <ShieldAlert size={14} /> Missing CMP
+                      </span>
+                    )}
+                  </p>
+                </div>
               </div>
-              <StatusPill
-                label={clientAudit.autocaptureRisk ? "Autocapture Risk" : "Clean Explicit Stack"}
-                tone={clientAudit.autocaptureRisk ? "danger" : "success"}
-              />
-            </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3">
-                <span className="text-[11px] text-[#667085]">Detected Trackers</span>
-                <p className="mt-1 font-mono text-lg font-bold text-[#061125]">
-                  {clientAudit.detectedTrackers.length}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3">
-                <span className="text-[11px] text-[#667085]">Fail-Closed Consent Gate</span>
-                <p className="mt-1 flex items-center gap-1.5 font-mono text-sm font-bold">
-                  {clientAudit.consentGateDetected ? (
-                    <span className="inline-flex items-center gap-1 text-[#15803D]">
-                      <ShieldCheck size={14} /> Detected
+              <div className="space-y-1.5 text-xs">
+                {clientAudit.detectedTrackers.map((t) => (
+                  <div key={t.tracker} className="flex items-center justify-between rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-3 py-2">
+                    <span className="font-semibold text-[#061125]">
+                      {t.tracker} <span className="font-normal text-[#667085]">· {t.category}</span>
                     </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-[#B42318]">
-                      <ShieldAlert size={14} /> Missing CMP
-                    </span>
-                  )}
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#667085]">Script Footprints</p>
-              {clientAudit.detectedTrackers.length === 0 ? (
-                <p className="rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-3 py-2 text-[#667085]">
-                  No known client-side tracking scripts detected.
-                </p>
-              ) : (
-                clientAudit.detectedTrackers.map((t) => (
-                  <div
-                    key={t.tracker}
-                    className="flex items-center justify-between rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-3 py-2"
-                  >
-                    <div>
-                      <span className="font-semibold text-[#061125]">{t.tracker}</span>
-                      <span className="ml-2 text-[11px] text-[#667085]">{t.category}</span>
-                    </div>
                     <StatusPill
-                      label={`Risk: ${t.privacy_risk}`}
+                      label={t.privacy_risk}
                       tone={t.privacy_risk === "High" ? "danger" : t.privacy_risk === "Medium" ? "warning" : "success"}
                     />
                   </div>
-                ))
-              )}
-            </div>
+                ))}
+              </div>
 
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
+                    Auto-Generated Event Schemas ({clientAudit.candidateSchemas.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(generatedContractJson);
+                      setCopiedSchema(true);
+                      setTimeout(() => setCopiedSchema(false), 1500);
+                    }}
+                    className="inline-flex items-center gap-1 rounded border border-[#E4E7EC] bg-white px-2 py-1 text-[11px] font-semibold text-[#344054]"
+                  >
+                    {copiedSchema ? <Check size={12} className="text-[#15803D]" /> : <Copy size={12} />}
+                    {copiedSchema ? "Copied" : "Copy JSON"}
+                  </button>
+                </div>
+                <pre className="max-h-40 overflow-auto rounded-lg bg-[#060F23] p-3 font-mono text-[11px] leading-5 text-[#E2E8F0]">
+                  <code>{generatedContractJson}</code>
+                </pre>
+              </div>
+            </section>
+          </div>
+
+          {/* Built-In Quick SDK Install + Instant Smoke Test */}
+          <section className="surface-card grid gap-6 p-5 lg:grid-cols-2">
             <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
-                  Generated Candidate Schemas ({clientAudit.candidateSchemas.length})
-                </span>
+              <div className="mb-2 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-[#061125]">Quick SDK Install ({activeEnvKeys.length} active keys in {environment})</h3>
+                  <p className="text-xs text-[#667085]">Copy-paste into your app to send schema-validated events.</p>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard?.writeText(generatedContractJson);
-                    setCopiedSchema(true);
-                    setTimeout(() => setCopiedSchema(false), 1500);
+                    navigator.clipboard?.writeText(SDK_SNIPPET);
+                    setCopiedSdk(true);
+                    setTimeout(() => setCopiedSdk(false), 1500);
                   }}
-                  className="inline-flex items-center gap-1 rounded border border-[#E4E7EC] bg-white px-2 py-1 text-[11px] font-semibold text-[#344054]"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EC] bg-white px-2.5 py-1 text-xs font-semibold text-[#344054]"
                 >
-                  {copiedSchema ? <Check size={12} className="text-[#15803D]" /> : <Copy size={12} />}
-                  {copiedSchema ? "Copied JSON" : "Copy Schemas"}
+                  {copiedSdk ? <Check size={12} className="text-[#15803D]" /> : <Copy size={12} />}
+                  {copiedSdk ? "Copied" : "Copy SDK"}
                 </button>
               </div>
-              <pre className="max-h-48 overflow-auto rounded-lg bg-[#060F23] p-3 font-mono text-[11px] leading-5 text-[#E2E8F0]">
-                <code>{generatedContractJson}</code>
+              <pre className="overflow-auto rounded-lg bg-[#060F23] p-3.5 font-mono text-[11px] leading-5 text-[#E2E8F0]">
+                <code>{SDK_SNIPPET}</code>
               </pre>
+            </div>
+
+            <div className="flex flex-col justify-between space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-[#061125]">1-Click Ingestion Smoke Tester</h3>
+                <p className="mt-1 text-xs text-[#667085]">
+                  Verify how MetricHawk handles valid payloads vs missing fields or accidental PII before going live.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {(
+                    [
+                      { id: "valid", label: "Valid Event" },
+                      { id: "missing_property", label: "Missing Property" },
+                      { id: "pii_blocked", label: "PII Quarantine" },
+                      { id: "duplicate", label: "Duplicate ID" },
+                    ] as const
+                  ).map((sc) => (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      onClick={() => setSmokeResult(simulateSmokeTest(sc.id))}
+                      className="rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-3 py-1.5 text-xs font-semibold text-[#061125] hover:border-[#93C5FD] hover:bg-white"
+                    >
+                      Test {sc.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {smokeResult ? (
+                <div
+                  className={`rounded-xl border p-3.5 text-xs ${
+                    smokeResult.status === "accepted"
+                      ? "border-emerald-200 bg-[#ECFDF3] text-[#15803D]"
+                      : smokeResult.status === "duplicate"
+                      ? "border-amber-200 bg-[#FFFAEB] text-[#B54708]"
+                      : "border-red-200 bg-[#FEF3F2] text-[#B42318]"
+                  }`}
+                >
+                  <p className="font-mono font-bold uppercase">
+                    {smokeResult.status} ({smokeResult.code})
+                  </p>
+                  <p className="mt-1">{smokeResult.message}</p>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-[#D0D5DD] bg-[#F7F9FC] p-4 text-xs text-[#667085]">
+                  Click any scenario above to test ingestion validation immediately, or{" "}
+                  <Link href="/app/keys" className="font-semibold text-[#0753BE] hover:underline">
+                    manage ingestion keys →
+                  </Link>
+                </div>
+              )}
             </div>
           </section>
         </div>
       )}
 
-      {/* Tab 2: HawkPredict-ML (sBG Survival + Logistic Propensity) */}
-      {tab === "ml_forecast" && (
-        <div className="grid gap-6 xl:grid-cols-[1.25fr_1fr]">
-          <section className="surface-card p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-[#061125]">HawkPredict-sBG Cohort Survival Forecast</h2>
-                  <StatusPill label="Model Forecast Only" tone="violet" />
+      {/* TAB 3: Quality, Drift & Metric Contracts */}
+      {tab === "quality_metrics" && (
+        <div className="space-y-6">
+          <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
+            <section className="surface-card overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] px-5 py-4">
+                <div>
+                  <h2 className="text-sm font-bold text-[#061125]">Open Event Quality Issues ({openFaults.length})</h2>
+                  <p className="text-xs text-[#667085]">Acknowledge or resolve faulty event streams right here.</p>
                 </div>
-                <p className="mt-1 text-xs text-[#667085]">
-                  Fader-Hardie Shifted-Beta-Geometric MLE survival projection strictly isolated from observed denominators.
-                </p>
+                <Link href="/app/events/quality" className="inline-flex items-center gap-1 text-xs font-semibold text-[#0753BE] hover:underline">
+                  Full Quality Centre <ArrowUpRight size={13} />
+                </Link>
               </div>
-              <label className="flex items-center gap-2 text-xs">
-                <span className="font-mono text-[11px] text-[#475467]">Day-1 Survival: {d1Retention}%</span>
-                <input
-                  type="range"
-                  min={40}
-                  max={85}
-                  value={d1Retention}
-                  onChange={(e) => setD1Retention(Number(e.target.value))}
-                  className="h-1.5 w-24 accent-[#0269D7]"
-                />
-              </label>
-            </div>
-
-            <div className="mt-4 h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={sbgCurve} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
-                  <CartesianGrid stroke="#E4E7EC" strokeDasharray="3 3" />
-                  <XAxis dataKey="period" tick={{ fontSize: 11, fill: "#667085" }} />
-                  <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#667085" }} />
-                  <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: "12px" }} />
-                  <Line type="monotone" dataKey="observedPct" name="Observed Mature (%)" stroke="#061125" strokeWidth={2.5} dot={{ r: 4 }} />
-                  <Line
-                    type="monotone"
-                    dataKey="forecastPct"
-                    name="sBG Model Forecast (%)"
-                    stroke="#4740D9"
-                    strokeDasharray="5 4"
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </section>
-
-          <section className="surface-card p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E4E7EC] pb-3">
-              <div>
-                <h2 className="text-sm font-bold text-[#061125]">HawkPredict-L2Logistic Propensity</h2>
-                <p className="text-xs text-[#667085]">Zero-PII L2-regularized log-odds feature attribution</p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[#E4E7EC] bg-[#F7F9FC] text-[11px] font-semibold uppercase text-[#667085]">
+                    <tr>
+                      <th className="px-4 py-3">Event</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Count</th>
+                      <th className="px-4 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E4E7EC]">
+                    {qualityIssues.map((q) => (
+                      <tr key={q.id} className="hover:bg-[#F7F9FC]">
+                        <td className="px-4 py-3">
+                          <span className="block font-mono font-semibold text-[#061125]">{q.event_name}</span>
+                          <span className="text-[11px] text-[#667085]">{q.issueReason}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <EventStatusBadge status={q.status} />
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">{q.count}</td>
+                        <td className="px-4 py-3 text-right">
+                          {q.acknowledgement === "resolved" ? (
+                            <StatusPill label="Resolved" tone="success" />
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={role === "read_only"}
+                              onClick={() => acknowledgeQualityIssue(q.id, "resolved")}
+                              className="rounded-lg border border-[#E4E7EC] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0753BE] hover:bg-[#EFF8FF] disabled:opacity-40"
+                            >
+                              Mark resolved
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              <StatusPill label="AUC 0.89 · Brier 0.09" tone="success" />
-            </div>
+            </section>
 
-            <div className="space-y-2.5 text-xs">
-              {LOGISTIC_DRIVERS.map((drv) => (
-                <div key={drv.feature} className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-semibold text-[#061125]">{drv.feature}</span>
-                    <span
-                      className={`font-mono font-bold ${
-                        drv.logOdds >= 0 ? "text-[#15803D]" : "text-[#B42318]"
-                      }`}
-                    >
-                      {drv.logOdds >= 0 ? "+" : ""}
-                      {drv.logOdds} ({drv.oddsRatio})
-                    </span>
+            <section className="surface-card space-y-4 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
+                <div>
+                  <h2 className="text-sm font-bold text-[#061125]">HawkDrift-PSI Semantic Drift Monitor</h2>
+                  <p className="text-xs text-[#667085]">Catches silent category shifts inside valid payloads.</p>
+                </div>
+                <div className="inline-flex rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setDriftSeverityMode("healthy")}
+                    className={`rounded-md px-2.5 py-1 font-semibold ${driftSeverityMode === "healthy" ? "bg-white text-[#061125] shadow-2xs" : "text-[#667085]"}`}
+                  >
+                    Healthy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDriftSeverityMode("drifted")}
+                    className={`rounded-md px-2.5 py-1 font-semibold ${driftSeverityMode === "drifted" ? "bg-white text-[#B42318] shadow-2xs" : "text-[#667085]"}`}
+                  >
+                    Drifted
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 text-xs">
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3">
+                  <span className="text-[11px] text-[#667085]">PSI Score</span>
+                  <p className="mt-1 font-mono text-lg font-bold text-[#061125]">{driftCheck.psi}</p>
+                </div>
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3">
+                  <span className="text-[11px] text-[#667085]">JS Divergence (bits)</span>
+                  <p className="mt-1 font-mono text-lg font-bold text-[#061125]">{driftCheck.jsDivergenceBits}</p>
+                </div>
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3">
+                  <span className="text-[11px] text-[#667085]">Status</span>
+                  <div className="mt-1">
+                    <StatusPill
+                      label={driftCheck.status}
+                      tone={driftCheck.status === "SIGNIFICANT_DRIFT" ? "danger" : "success"}
+                    />
                   </div>
-                  <span className="mt-1 block text-[11px] text-[#667085]">{drv.impact}</span>
+                </div>
+              </div>
+              <p className="text-xs text-[#475467]">
+                Action: <strong className="font-mono">{driftCheck.recommendedGateAction}</strong>
+                {driftCheck.topDriver
+                  ? ` · Top driver: ${driftCheck.topDriver.category} (${driftCheck.topDriver.observedPct}% vs ${driftCheck.topDriver.baselinePct}% baseline)`
+                  : ""}
+              </p>
+            </section>
+          </div>
+
+          <section className="surface-card p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-bold text-[#061125]">Governed Metric Contracts ({metrics.length})</h2>
+                <p className="text-xs text-[#667085]">Locked KPI denominators shared everywhere across MetricHawk.</p>
+              </div>
+              <Link href="/app/metrics" className="inline-flex items-center gap-1 text-xs font-semibold text-[#0753BE] hover:underline">
+                Manage contracts <ArrowUpRight size={13} />
+              </Link>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {metrics.slice(0, 4).map((m) => (
+                <div key={m.id} className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold text-[#0753BE]">{m.slug}</span>
+                    <StatusPill label={m.status} tone={m.status === "approved" ? "success" : "warning"} />
+                  </div>
+                  <p className="mt-2 text-sm font-bold text-[#061125]">{m.name}</p>
+                  <p className="mt-1 font-mono text-xl font-bold text-[#061125] tabular-nums">
+                    {m.current_value !== null ? `${m.current_value}${m.unit === "%" ? "%" : ` ${m.unit}`}` : "—"}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#667085]">{m.window_spec}</p>
                 </div>
               ))}
             </div>
@@ -745,165 +1030,351 @@ export default function IntelligenceLabPage() {
         </div>
       )}
 
-      {/* Tab 3: HawkAttrib-MarkovShapley */}
-      {tab === "attribution" && (
-        <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
-          <section className="surface-card p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-4">
-              <div>
-                <h2 className="text-sm font-bold text-[#061125]">
-                  HawkAttrib-MarkovShapley — Telemetry-Weighted Channel Attribution
-                </h2>
-                <p className="text-xs text-[#667085]">
-                  Blends absorbing Markov Removal Effect with Shapley coalition credit, discounted by HawkTrace quality.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-4 text-xs">
-                <label className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] text-[#475467]">Markov lambda: {blendLambda.toFixed(2)}</span>
+      {/* TAB 4: Product Health, Funnels & sBG Cohort ML */}
+      {tab === "ml_forecast" && (
+        <div className="space-y-6">
+          <div className="grid gap-6 xl:grid-cols-[1.25fr_1fr]">
+            <section className="surface-card p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-[#061125]">HawkPredict-sBG Cohort Survival Forecast</h2>
+                    <StatusPill label="ML Forecast" tone="violet" />
+                  </div>
+                  <p className="mt-1 text-xs text-[#667085]">
+                    Projects long-term retention from Day-1 survival without contaminating mature KPI denominators.
+                  </p>
+                </div>
+                <label className="flex items-center gap-2 text-xs">
+                  <span className="font-mono text-[11px] text-[#475467]">Day-1 Survival: {d1Retention}%</span>
                   <input
                     type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={blendLambda}
-                    onChange={(e) => setBlendLambda(Number(e.target.value))}
-                    className="h-1.5 w-20 accent-[#0269D7]"
-                  />
-                </label>
-                <label className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] text-[#475467]">Paid quality w: {paidReliability.toFixed(2)}</span>
-                  <input
-                    type="range"
-                    min={0.25}
-                    max={1}
-                    step={0.05}
-                    value={paidReliability}
-                    onChange={(e) => setPaidReliability(Number(e.target.value))}
-                    className="h-1.5 w-20 accent-[#B54708]"
+                    min={40}
+                    max={85}
+                    value={d1Retention}
+                    onChange={(e) => setD1Retention(Number(e.target.value))}
+                    className="h-1.5 w-24 accent-[#0269D7]"
                   />
                 </label>
               </div>
-            </div>
+              <div className="mt-4 h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={sbgCurve} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                    <CartesianGrid stroke="#E4E7EC" strokeDasharray="3 3" />
+                    <XAxis dataKey="period" tick={{ fontSize: 11, fill: "#667085" }} />
+                    <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#667085" }} />
+                    <Tooltip />
+                    <Legend wrapperStyle={{ fontSize: "12px" }} />
+                    <Line type="monotone" dataKey="observedPct" name="Observed Mature (%)" stroke="#061125" strokeWidth={2.5} dot={{ r: 4 }} />
+                    <Line type="monotone" dataKey="forecastPct" name="sBG Forecast (%)" stroke="#4740D9" strokeDasharray="5 4" strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </section>
 
-            <div className="mt-4 h-72 w-full">
+            <section className="surface-card space-y-4 p-5">
+              <div className="flex items-center justify-between border-b border-[#E4E7EC] pb-3">
+                <div>
+                  <h2 className="text-sm font-bold text-[#061125]">Propensity &amp; Activation Funnel</h2>
+                  <p className="text-xs text-[#667085]">Where users convert and what actions multiply retention</p>
+                </div>
+                <StatusPill label="AUC 0.89" tone="success" />
+              </div>
+
+              <div className="space-y-2">
+                {funnelSteps.map((st, idx) => {
+                  const baselineUsers = funnelSteps[0]?.users || st.users || 1;
+                  const pct = Math.round((st.users / baselineUsers) * 100);
+                  return (
+                    <div key={st.id} className="rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] p-2.5 text-xs">
+                      <div className="flex items-center justify-between font-semibold text-[#061125]">
+                        <span>
+                          {idx + 1}. {st.label}
+                        </span>
+                        <span className="font-mono text-[#0753BE]">{pct}% ({st.users.toLocaleString()})</span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E4E7EC]">
+                        <div className="h-full rounded-full bg-[#0269D7]" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-2 border-t border-[#E4E7EC] pt-3 text-xs">
+                <p className="text-[11px] font-bold uppercase text-[#667085]">L2 Logistic Drivers</p>
+                {LOGISTIC_DRIVERS.slice(0, 3).map((drv) => (
+                  <div key={drv.feature} className="flex items-center justify-between rounded-lg bg-[#F7F9FC] px-3 py-2">
+                    <span className="font-mono text-[11px] text-[#061125]">{drv.feature}</span>
+                    <span className="font-mono font-bold text-[#15803D]">{drv.oddsRatio}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          <section className="surface-card p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#061125]">Product Activation Trend ({healthSeries.length} days)</h2>
+              <Link href="/app/analytics/health" className="inline-flex items-center gap-1 text-xs font-semibold text-[#0753BE] hover:underline">
+                Full Analytics Suite <ArrowUpRight size={13} />
+              </Link>
+            </div>
+            <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={attributionRows} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                <LineChart data={healthSeries} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke="#E4E7EC" strokeDasharray="3 3" />
-                  <XAxis dataKey="channel" tick={{ fontSize: 11, fill: "#667085" }} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#667085" }} />
                   <YAxis unit="%" tick={{ fontSize: 11, fill: "#667085" }} />
                   <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: "12px" }} />
-                  <Bar dataKey="markovRemovalPct" name="Markov Removal %" fill="#94A3B8" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="shapleyPct" name="Shapley Value %" fill="#4740D9" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="hybridSharePct" name="HawkTrace Hybrid %" fill="#0269D7" radius={[4, 4, 0, 0]} />
-                </BarChart>
+                  <Line type="monotone" dataKey="activationRate" name="7-day Activation (%)" stroke="#0753BE" strokeWidth={2.5} />
+                  <Line type="monotone" dataKey="signupConversion" name="Signup Conversion (%)" stroke="#15803D" strokeWidth={2} />
+                </LineChart>
               </ResponsiveContainer>
             </div>
-          </section>
-
-          <section className="surface-card overflow-hidden">
-            <div className="border-b border-[#E4E7EC] px-5 py-4">
-              <h2 className="text-sm font-bold text-[#061125]">Channel Attribution Table</h2>
-            </div>
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E4E7EC] bg-[#F7F9FC] text-[11px] font-semibold uppercase text-[#667085]">
-                <tr>
-                  <th className="px-4 py-3">Channel</th>
-                  <th className="px-4 py-3 text-right">Markov</th>
-                  <th className="px-4 py-3 text-right">Shapley</th>
-                  <th className="px-4 py-3 text-right">Hybrid</th>
-                  <th className="px-4 py-3 text-right">Weight</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E4E7EC]">
-                {attributionRows.map((row) => (
-                  <tr key={row.channel}>
-                    <td className="px-4 py-3 font-semibold text-[#061125]">{row.channel}</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums">{row.markovRemovalPct}%</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums">{row.shapleyPct}%</td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-[#0753BE] tabular-nums">
-                      {row.hybridSharePct}%
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums">{row.reliabilityWeight}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </section>
         </div>
       )}
 
-      {/* Tab 4: HawkBandit-MAB */}
-      {tab === "bandit" && (
-        <section className="surface-card p-5 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-[#061125]">HawkBandit-MAB — Thompson Sampling + UCB1-Tuned</h2>
-                <StatusPill label={`Min Causal Floor ${Math.round(guardrailFloor * 100)}%`} tone="info" />
+      {/* TAB 5: Experiments, Attribution & Bandits */}
+      {tab === "experiments_attr" && (
+        <div className="space-y-6">
+          {activeExperiment && activeExpDiagnostics && (
+            <section className="surface-card p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-4">
+                <div>
+                  <h2 className="text-sm font-bold text-[#061125]">
+                    Experiment Integrity Check — {activeExperiment.name}
+                  </h2>
+                  <p className="text-xs text-[#667085]">
+                    Checks split bias (SRM++), compliance lift (CACE), variance reduction (CUPED), and sequential p-value in one glance.
+                  </p>
+                </div>
+                <select
+                  aria-label="Select experiment"
+                  value={activeExperiment.id}
+                  onChange={(e) => setSelectedExpId(e.target.value)}
+                  className="rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-3 py-1.5 text-xs font-semibold text-[#061125]"
+                >
+                  {experiments.map((ex) => (
+                    <option key={ex.id} value={ex.id}>
+                      {ex.name}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <p className="mt-1 text-xs text-[#667085]">
-                Adapts variant allocation while locking a minimum causal floor so SRM &amp; baseline estimation never collapse.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-4 text-xs">
-              <label className="flex items-center gap-2">
-                <span className="font-mono text-[11px]">Control conv (/1k): {ctrlConv}</span>
-                <input
-                  type="range"
-                  min={120}
-                  max={280}
-                  value={ctrlConv}
-                  onChange={(e) => setCtrlConv(Number(e.target.value))}
-                  className="h-1.5 w-20 accent-[#667085]"
-                />
-              </label>
-              <label className="flex items-center gap-2">
-                <span className="font-mono text-[11px]">Guided conv (/1k): {trtConv}</span>
-                <input
-                  type="range"
-                  min={150}
-                  max={320}
-                  value={trtConv}
-                  onChange={(e) => setTrtConv(Number(e.target.value))}
-                  className="h-1.5 w-20 accent-[#0269D7]"
-                />
-              </label>
-              <label className="flex items-center gap-2">
-                <span className="font-mono text-[11px]">Floor: {Math.round(guardrailFloor * 100)}%</span>
-                <input
-                  type="range"
-                  min={0.05}
-                  max={0.25}
-                  step={0.05}
-                  value={guardrailFloor}
-                  onChange={(e) => setGuardrailFloor(Number(e.target.value))}
-                  className="h-1.5 w-20 accent-[#4740D9]"
-                />
-              </label>
-            </div>
-          </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
-            {banditArms.map((arm) => (
-              <div key={arm.name} className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-[#061125] text-sm">{arm.name}</span>
-                  <Activity size={15} className="text-[#0753BE]" />
+              <div className="mt-4 grid gap-4 md:grid-cols-4">
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+                  <span className="text-[11px] text-[#667085]">SRM++ Preflight</span>
+                  <div className="mt-1">
+                    <StatusPill
+                      label={activeExpDiagnostics.srm.overallPreflight}
+                      tone={activeExpDiagnostics.srm.overallPreflight === "PASS" ? "success" : "danger"}
+                    />
+                  </div>
+                  <p className="mt-1.5 font-mono text-xs text-[#344054]">p={activeExpDiagnostics.srm.aggregatePValue}</p>
                 </div>
-                <p className="mt-3 font-mono text-2xl font-bold text-[#0753BE] tabular-nums">
-                  {arm.recommendedAllocationPct}%
-                </p>
-                <p className="text-[11px] text-[#667085]">Recommended traffic allocation</p>
-                <div className="mt-3 flex justify-between border-t border-[#E4E7EC] pt-2.5 font-mono text-[11px] text-[#344054]">
-                  <span>Rate: {arm.observedRatePct}%</span>
-                  <span>UCB-Tuned: {arm.ucbTunedScore}</span>
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+                  <span className="text-[11px] text-[#667085]">ITT vs Complier CACE</span>
+                  <p className="mt-1 font-mono text-lg font-bold text-[#061125]">+{activeExpDiagnostics.itt.ittAbsoluteLiftPp} pp</p>
+                  <p className="font-mono text-[11px] text-[#0753BE]">CACE: +{activeExpDiagnostics.itt.caceLiftPp} pp</p>
+                </div>
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+                  <span className="text-[11px] text-[#667085]">CUPED Variance Drop</span>
+                  <p className="mt-1 font-mono text-lg font-bold text-[#15803D]">
+                    -{activeExpDiagnostics.cuped.varianceReductionPct}%
+                  </p>
+                  <p className="text-[11px] text-[#667085]">Adjusted SE: {activeExpDiagnostics.cuped.cupedSePp} pp</p>
+                </div>
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+                  <span className="text-[11px] text-[#667085]">mSPRT Sequential</span>
+                  <p className="mt-1 font-mono text-lg font-bold text-[#0753BE]">
+                    p={activeExpDiagnostics.seq.latestAlwaysValidP}
+                  </p>
+                  <p className="text-[11px] text-[#667085]">Safe peeking enabled</p>
                 </div>
               </div>
-            ))}
+            </section>
+          )}
+
+          <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
+            <section className="surface-card p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E7EC] pb-4">
+                <div>
+                  <h2 className="text-sm font-bold text-[#061125]">HawkAttrib-MarkovShapley Channel ROI</h2>
+                  <p className="text-xs text-[#667085]">Quality-weighted multi-touch conversion credit</p>
+                </div>
+                <div className="flex flex-wrap gap-3 text-xs">
+                  <label className="flex items-center gap-1.5 font-mono text-[11px]">
+                    λ={blendLambda.toFixed(2)}
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={blendLambda}
+                      onChange={(e) => setBlendLambda(Number(e.target.value))}
+                      className="h-1.5 w-16 accent-[#0269D7]"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5 font-mono text-[11px]">
+                    Paid w={paidReliability.toFixed(2)}
+                    <input
+                      type="range"
+                      min={0.25}
+                      max={1}
+                      step={0.05}
+                      value={paidReliability}
+                      onChange={(e) => setPaidReliability(Number(e.target.value))}
+                      className="h-1.5 w-16 accent-[#B54708]"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="mt-4 h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={attributionRows} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                    <CartesianGrid stroke="#E4E7EC" strokeDasharray="3 3" />
+                    <XAxis dataKey="channel" tick={{ fontSize: 11, fill: "#667085" }} />
+                    <YAxis unit="%" tick={{ fontSize: 11, fill: "#667085" }} />
+                    <Tooltip />
+                    <Bar dataKey="hybridSharePct" name="Hybrid Attribution %" fill="#0269D7" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </section>
+
+            <section className="surface-card space-y-4 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
+                <div>
+                  <h2 className="text-sm font-bold text-[#061125]">HawkBandit-MAB Traffic Optimizer</h2>
+                  <p className="text-xs text-[#667085]">Shifts traffic to winning onboarding flows safely</p>
+                </div>
+                <StatusPill label={`Floor ${Math.round(guardrailFloor * 100)}%`} tone="info" />
+              </div>
+
+              <div className="flex flex-wrap gap-3 text-xs">
+                <label className="flex items-center gap-2 font-mono text-[11px]">
+                  Control: {ctrlConv}
+                  <input type="range" min={120} max={280} value={ctrlConv} onChange={(e) => setCtrlConv(Number(e.target.value))} className="h-1.5 w-16" />
+                </label>
+                <label className="flex items-center gap-2 font-mono text-[11px]">
+                  Guided: {trtConv}
+                  <input type="range" min={150} max={320} value={trtConv} onChange={(e) => setTrtConv(Number(e.target.value))} className="h-1.5 w-16" />
+                </label>
+                <label className="flex items-center gap-2 font-mono text-[11px]">
+                  Floor: {Math.round(guardrailFloor * 100)}%
+                  <input type="range" min={0.05} max={0.25} step={0.05} value={guardrailFloor} onChange={(e) => setGuardrailFloor(Number(e.target.value))} className="h-1.5 w-16" />
+                </label>
+              </div>
+
+              <div className="space-y-2.5">
+                {banditArms.map((arm) => (
+                  <div key={arm.name} className="flex items-center justify-between rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] px-3.5 py-2.5 text-xs">
+                    <div>
+                      <p className="font-semibold text-[#061125]">{arm.name}</p>
+                      <p className="font-mono text-[11px] text-[#667085]">Obs rate {arm.observedRatePct}% · UCB {arm.ucbTunedScore}</p>
+                    </div>
+                    <span className="font-mono text-lg font-bold text-[#0753BE]">{arm.recommendedAllocationPct}%</span>
+                  </div>
+                ))}
+              </div>
+            </section>
           </div>
-        </section>
+        </div>
+      )}
+
+      {/* TAB 6: AI Brief Verification, Decisions & Privacy */}
+      {tab === "decisions_privacy" && (
+        <div className="grid gap-6 xl:grid-cols-2">
+          <section className="surface-card space-y-4 p-5">
+            <div className="flex items-center justify-between border-b border-[#E4E7EC] pb-3">
+              <div>
+                <h2 className="text-sm font-bold text-[#061125]">HawkVerify-AI — Live Claim Hallucination Guard</h2>
+                <p className="text-xs text-[#667085]">Edit any executive summary below; ungrounded numbers are flagged immediately.</p>
+              </div>
+              {customAiVerification && (
+                <StatusPill
+                  label={customAiVerification.overallVerified ? "Verified Safe" : "Flagged"}
+                  tone={customAiVerification.overallVerified ? "success" : "danger"}
+                />
+              )}
+            </div>
+
+            <textarea
+              aria-label="Test AI claim reconciliation"
+              rows={4}
+              value={customAiDraft}
+              onChange={(e) => setCustomAiDraft(e.target.value)}
+              className="w-full rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3 text-xs leading-6 text-[#061125]"
+            />
+
+            {customAiVerification && !customAiVerification.overallVerified && (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-[#FFFAEB] p-3 text-xs text-[#B54708]">
+                <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+                <span>
+                  Unverified numbers or unsafe causal phrasing detected relative to {activeExperiment?.analysis_run_id}.
+                </span>
+              </div>
+            )}
+
+            <div className="space-y-2 border-t border-[#E4E7EC] pt-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase text-[#667085]">Recent Human Decision Records</span>
+                <Link href="/app/decisions" className="text-xs font-semibold text-[#0753BE] hover:underline">
+                  Record new decision →
+                </Link>
+              </div>
+              {decisions.slice(0, 3).map((d) => (
+                <div key={d.id} className="flex items-center justify-between rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-3 py-2 text-xs">
+                  <div>
+                    <p className="font-semibold text-[#061125]">{d.experiment_name}</p>
+                    <p className="font-mono text-[11px] text-[#667085]">{d.analysis_run_id}</p>
+                  </div>
+                  <StatusPill label={d.decision.toUpperCase()} tone="info" />
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="surface-card space-y-4 p-5">
+            <div className="flex items-center justify-between border-b border-[#E4E7EC] pb-3">
+              <div>
+                <h2 className="text-sm font-bold text-[#061125]">Governance, Privacy &amp; Audit Readiness</h2>
+                <p className="text-xs text-[#667085]">Real-time compliance posture across your active workspace.</p>
+              </div>
+              <Link href="/app/governance" className="inline-flex items-center gap-1 text-xs font-semibold text-[#0753BE] hover:underline">
+                Full Governance <ArrowUpRight size={13} />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl border border-emerald-200 bg-[#ECFDF3] p-3 text-[#15803D]">
+                <p className="font-bold">Consent Mode</p>
+                <p className="mt-1">Fail-closed on unknown</p>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-[#ECFDF3] p-3 text-[#15803D]">
+                <p className="font-bold">PII Boundary</p>
+                <p className="mt-1">Edge quarantine active</p>
+              </div>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <p className="text-[11px] font-bold uppercase text-[#667085]">Latest Audit Trail ({auditLog.length})</p>
+              {auditLog.slice(0, 4).map((item) => (
+                <div key={item.id} className="flex items-center justify-between rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-3 py-2">
+                  <div>
+                    <p className="font-semibold text-[#061125]">{item.action}</p>
+                    <p className="font-mono text-[11px] text-[#667085]">{item.target_type}:{item.target_id}</p>
+                  </div>
+                  <span className="font-mono text-[10px] text-[#667085]">{item.actor_user_id}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
       )}
     </WorkspaceShell>
   );

@@ -1,6 +1,6 @@
 import { Ban, Database, KeyRound, Lock, ShieldCheck, Sparkles } from "lucide-react";
 import { MarketingShell } from "@/components/shell/marketing-shell";
-import { MarketingPageHero } from "@/components/marketing/page-hero";
+import { MarketingPageHero, MarketingBottomCta } from "@/components/marketing/page-hero";
 
 const CONTROLS = [
   {
@@ -45,6 +45,7 @@ export default function SecurityPage() {
   return (
     <MarketingShell>
       <MarketingPageHero
+        eyebrow="Privacy & Access Control"
         title="Security, Privacy & Safety Standard"
         description="MetricHawk enforces privacy-by-design and strict tenant boundaries across ingestion, analysis, and AI explanation. No unearned compliance certifications are claimed on this baseline."
         actions={[
@@ -58,7 +59,7 @@ export default function SecurityPage() {
           {CONTROLS.map((c) => {
             const Icon = c.icon;
             return (
-              <div key={c.title} className="surface-card p-6">
+              <div key={c.title} className="surface-card-interactive p-6">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF8FF] text-[#0753BE]">
                   <Icon size={19} aria-hidden="true" />
                 </div>
@@ -69,6 +70,8 @@ export default function SecurityPage() {
           })}
         </div>
       </section>
+
+      <MarketingBottomCta />
     </MarketingShell>
   );
 }

@@ -48,6 +48,7 @@ export default function IntegrationsSetupPage() {
     <WorkspaceShell>
       <PageHeader
         title="Integration setup & smoke test"
+        engineTag="SDK & Smoke Test"
         description="Connect your host product explicitly via @metrichawk/sdk or server HTTP ingestion, then verify live schema validation before marking connected."
         action={
           <StatusPill

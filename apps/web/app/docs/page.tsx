@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, Code2 } from "lucide-react";
 import { MarketingShell } from "@/components/shell/marketing-shell";
-import { MarketingPageHero } from "@/components/marketing/page-hero";
+import { MarketingPageHero, MarketingBottomCta } from "@/components/marketing/page-hero";
 
 const SDK_SNIPPET = `import { MetricHawkClient } from "@metrichawk/sdk";
 
@@ -62,6 +62,7 @@ export default function DocsPage() {
   return (
     <MarketingShell>
       <MarketingPageHero
+        eyebrow="Developer Reference"
         title="MetricHawk Developer Documentation"
         description={
           <>
@@ -165,6 +166,8 @@ export default function DocsPage() {
           </div>
         </div>
       </section>
+
+      <MarketingBottomCta />
     </MarketingShell>
   );
 }

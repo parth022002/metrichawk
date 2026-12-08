@@ -1,6 +1,6 @@
 import { CheckCircle2, Clock, Ban } from "lucide-react";
 import { MarketingShell } from "@/components/shell/marketing-shell";
-import { MarketingPageHero } from "@/components/marketing/page-hero";
+import { MarketingPageHero, MarketingBottomCta } from "@/components/marketing/page-hero";
 import { StatusPill } from "@/components/ui/status-badge";
 
 const MATRIX = [
@@ -50,6 +50,7 @@ export default function IntegrationsPage() {
   return (
     <MarketingShell>
       <MarketingPageHero
+        eyebrow="SDK & Ecosystem"
         title="Integrations & Explicit SDK Contracts"
         description="Connect your web or server application cleanly with typed tracking, environment-scoped write keys, and verifiable ingestion receipts."
         actions={[
@@ -90,6 +91,8 @@ export default function IntegrationsPage() {
           </div>
         </div>
       </section>
+
+      <MarketingBottomCta />
     </MarketingShell>
   );
 }

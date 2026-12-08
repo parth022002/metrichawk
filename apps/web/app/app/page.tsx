@@ -7,9 +7,11 @@ import {
   ArrowUpRight,
   Clock,
   FlaskConical,
+  Globe,
   Layers3,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import {
   CartesianGrid,
@@ -81,18 +83,65 @@ export default function WorkspaceOverviewPage() {
   return (
     <WorkspaceShell>
       <PageHeader
+        eyebrow="Workspace Control Center"
         title="Workspace overview"
-        description="Measurement readiness, schema freshness, and open integrity blockers before interpreting product metrics."
+        engineTag="Start Here"
+        description="Check data trust, run the All-in-One Studio in one click, and verify experiments before making product calls."
         action={
-          <Link
-            href="/app/integrations"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0753BE] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0269D7]"
-          >
-            Connect & smoke test
-            <ArrowUpRight size={14} />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/app/intelligence"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0753BE] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#0269D7]"
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              Open All-in-One Studio
+            </Link>
+            <Link
+              href="/app/integrations"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3.5 py-2 text-xs font-semibold text-[#061125] hover:bg-[#F7F9FC]"
+            >
+              SDK &amp; Setup
+              <ArrowUpRight size={14} />
+            </Link>
+          </div>
         }
       />
+
+      {/* 3-Step Quickstart Strip (Makes MetricHawk obvious for everyone) */}
+      <section className="mb-6 grid gap-3 md:grid-cols-3" aria-label="Quickstart workflow">
+        <Link href="/app/intelligence?tab=webaudit" className="surface-card-interactive flex items-start gap-3 p-4">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EFF8FF] text-[#0753BE]">
+            <Globe size={16} aria-hidden="true" />
+          </div>
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase text-[#0753BE]">Step 1 · Scan &amp; Setup</p>
+            <p className="mt-0.5 text-xs font-bold text-[#061125]">Audit website or connect SDK</p>
+            <p className="mt-0.5 text-[11px] text-[#667085]">Generate tracking schemas &amp; run a 1-click smoke test.</p>
+          </div>
+        </Link>
+
+        <Link href="/app/intelligence?tab=quality_metrics" className="surface-card-interactive flex items-start gap-3 p-4">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EFF8FF] text-[#0753BE]">
+            <Activity size={16} aria-hidden="true" />
+          </div>
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase text-[#0753BE]">Step 2 · Trust Data</p>
+            <p className="mt-0.5 text-xs font-bold text-[#061125]">Inspect faults, drift &amp; KPIs</p>
+            <p className="mt-0.5 text-[11px] text-[#667085]">Confirm schemas &amp; metric definitions match cleanly.</p>
+          </div>
+        </Link>
+
+        <Link href="/app/intelligence?tab=unified" className="surface-card-interactive flex items-start gap-3 border-[#BFDBFE] bg-[#EFF8FF]/40 p-4">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0753BE] text-white">
+            <Sparkles size={16} aria-hidden="true" />
+          </div>
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase text-[#0753BE]">Step 3 · Auto-Pilot</p>
+            <p className="mt-0.5 text-xs font-bold text-[#061125]">Run ML, Experiments &amp; AI Brief</p>
+            <p className="mt-0.5 text-[11px] text-[#667085]">Run all 5 engines in one click inside All-in-One Studio.</p>
+          </div>
+        </Link>
+      </section>
 
       {/* Readiness Banner */}
       {isEmptyMode ? (

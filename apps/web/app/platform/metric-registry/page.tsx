@@ -1,11 +1,12 @@
 import { BookOpenCheck, Layers3, GitBranch } from "lucide-react";
 import { MarketingShell } from "@/components/shell/marketing-shell";
-import { MarketingPageHero } from "@/components/marketing/page-hero";
+import { MarketingPageHero, MarketingBottomCta } from "@/components/marketing/page-hero";
 
 export default function PlatformMetricRegistryPage() {
   return (
     <MarketingShell>
       <MarketingPageHero
+        eyebrow="Canonical KPI Governance"
         title="Metric Contract Registry & Right-Censored Analytics"
         description="Govern every KPI once—with named owner, numerator, denominator, eligible population, window, timezone, and HawkMature-Horizon censoring—and reuse it identically across dashboards, funnels, cohorts, and experiments."
         actions={[
@@ -16,7 +17,7 @@ export default function PlatformMetricRegistryPage() {
 
       <section className="mx-auto max-w-[1280px] px-5 py-14 md:px-8">
         <div className="grid gap-6 md:grid-cols-3">
-          <div className="surface-card p-7">
+          <div className="surface-card-interactive p-7">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF8FF] text-[#0753BE]">
               <BookOpenCheck size={20} aria-hidden="true" />
             </div>
@@ -26,7 +27,7 @@ export default function PlatformMetricRegistryPage() {
               eligibility rules, required events, and known limitations.
             </p>
           </div>
-          <div className="surface-card p-7">
+          <div className="surface-card-interactive p-7">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-[#4740D9]">
               <Layers3 size={20} aria-hidden="true" />
             </div>
@@ -36,7 +37,7 @@ export default function PlatformMetricRegistryPage() {
               masquerade as a retention crash.
             </p>
           </div>
-          <div className="surface-card p-7">
+          <div className="surface-card-interactive p-7">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF8FF] text-[#0753BE]">
               <GitBranch size={20} aria-hidden="true" />
             </div>
@@ -48,6 +49,8 @@ export default function PlatformMetricRegistryPage() {
           </div>
         </div>
       </section>
+
+      <MarketingBottomCta />
     </MarketingShell>
   );
 }

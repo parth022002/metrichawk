@@ -4,88 +4,26 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
-  BarChart3,
-  BookOpenCheck,
-  Boxes,
-  CheckSquare,
   ChevronDown,
-  ClipboardCheck,
-  Code2,
   Database,
-  FileCode2,
-  FlaskConical,
-  GitBranch,
-  Home,
-  KeyRound,
-  Layers3,
-  LineChart,
   Menu,
   Search,
-  ShieldAlert,
-  ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
-  Users,
   X,
 } from "lucide-react";
 import { OrganizationSwitcher, Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
+import { ALL_SEARCHABLE_PAGES, getHubForPath, PRIMARY_HUBS } from "@/components/shell/workspace-hubs";
 import { EnvironmentBadge, StatusPill } from "@/components/ui/status-badge";
 import type { DataMode, DateRangePreset, EnvironmentKind, TimezoneChoice, WorkspaceRole } from "@/lib/types";
 
-interface NavGroup {
-  label: string;
-  items: Array<{ href: string; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }>;
-}
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    label: "Workspace",
-    items: [
-      { href: "/app", label: "Overview", icon: Home },
-      { href: "/app/products", label: "Products & envs", icon: Boxes },
-      { href: "/app/team", label: "Team & roles", icon: Users },
-    ],
-  },
-  {
-    label: "Instrumentation",
-    items: [
-      { href: "/app/integrations", label: "Integration setup", icon: Code2 },
-      { href: "/app/events/quality", label: "Event Quality Centre", icon: Activity },
-      { href: "/app/events/dictionary", label: "Event Dictionary", icon: FileCode2 },
-      { href: "/app/keys", label: "Ingestion keys", icon: KeyRound },
-    ],
-  },
-  {
-    label: "Measurement",
-    items: [
-      { href: "/app/metrics", label: "Metric Registry", icon: BookOpenCheck },
-      { href: "/app/analytics/health", label: "Product Health", icon: BarChart3 },
-      { href: "/app/analytics/funnels", label: "Funnel Builder", icon: GitBranch },
-      { href: "/app/analytics/cohorts", label: "Cohort Explorer", icon: Layers3 },
-      { href: "/app/analytics/adoption", label: "Feature Adoption", icon: LineChart },
-      { href: "/app/intelligence", label: "ML, Marketing & Web Audit", icon: Sparkles },
-    ],
-  },
-  {
-    label: "Experimentation",
-    items: [
-      { href: "/app/experiments", label: "Experiment Plans", icon: FlaskConical },
-      { href: "/app/experiments/preflight", label: "Preflight Gate", icon: ShieldAlert },
-      { href: "/app/experiments/results", label: "Results & CACE", icon: CheckSquare },
-      { href: "/app/decisions", label: "Decision Records", icon: ClipboardCheck },
-    ],
-  },
-  {
-    label: "Governance",
-    items: [{ href: "/app/governance", label: "Audit, Retention & Privacy", icon: ShieldCheck }],
-  },
-];
-
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || "/app";
   const router = useRouter();
+  const activeHub = getHubForPath(pathname);
+
   const {
     workspaceName,
     products,
@@ -112,6 +50,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const prefsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -121,18 +61,48 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       } else if (e.key === "Escape") {
         setSearchOpen(false);
         setMobileNavOpen(false);
+        setPrefsOpen(false);
+      }
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      if (prefsRef.current && !prefsRef.current.contains(e.target as Node)) {
+        setPrefsOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onClickOutside);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onClickOutside);
+    };
   }, []);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const pages = NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ type: "Page", label: i.label, sub: g.label, href: i.href })));
-    const schemaItems = schemas.map((s) => ({ type: "Event", label: s.event_name, sub: `v${s.version} · ${s.status}`, href: "/app/events/dictionary" }));
-    const metricItems = metrics.map((m) => ({ type: "Metric", label: m.name, sub: `${m.slug} · v${m.version}`, href: "/app/metrics" }));
-    const expItems = experiments.map((ex) => ({ type: "Experiment", label: ex.name, sub: ex.status, href: "/app/experiments/preflight" }));
+    const pages = ALL_SEARCHABLE_PAGES.map((p) => ({
+      type: "Screen",
+      label: p.label,
+      sub: p.group,
+      href: p.href,
+    }));
+    const schemaItems = schemas.map((s) => ({
+      type: "Event",
+      label: s.event_name,
+      sub: `v${s.version} · ${s.status}`,
+      href: "/app/events/dictionary",
+    }));
+    const metricItems = metrics.map((m) => ({
+      type: "Metric",
+      label: m.name,
+      sub: `${m.slug} · v${m.version}`,
+      href: "/app/metrics",
+    }));
+    const expItems = experiments.map((ex) => ({
+      type: "Experiment",
+      label: ex.name,
+      sub: ex.status,
+      href: "/app/experiments/preflight",
+    }));
     const all = [...pages, ...schemaItems, ...metricItems, ...expItems];
     if (!q) return all.slice(0, 10);
     return all.filter((item) => item.label.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q)).slice(0, 12);
@@ -144,7 +114,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         <Link href="/" className="flex items-center gap-2.5" aria-label="MetricHawk marketing home">
           <Image src="/brand/metrichawk-mark.png" alt="MetricHawk" width={32} height={32} className="h-8 w-8 rounded-lg" />
           <div className="leading-tight">
-            <span className="block text-sm font-bold tracking-tight text-[#061125]">MetricHawk</span>
+            <span className="block font-display text-sm font-bold tracking-tight text-[#061125]">MetricHawk</span>
             <span className="block text-[10px] font-medium text-[#667085]">{workspaceName}</span>
           </div>
         </Link>
@@ -158,9 +128,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         </button>
       </div>
 
+      {/* Product Selector */}
       <div className="border-b border-[#E4E7EC] px-3.5 py-3">
         <label htmlFor="sidebar-product-select" className="block text-[10px] font-semibold uppercase tracking-wider text-[#667085]">
-          Host product
+          Active product
         </label>
         <div className="relative mt-1.5">
           <select
@@ -180,48 +151,80 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         <p className="mt-1.5 truncate text-[11px] text-[#667085]">{activeProduct.hostType}</p>
       </div>
 
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Workspace navigation">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.label}>
-            <p className="px-2.5 pb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#667085]">
-              {group.label}
-            </p>
-            <div className="space-y-0.5">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const active = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileNavOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition ${
-                      active
-                        ? "bg-[#EFF8FF] text-[#0753BE] font-semibold"
-                        : "text-[#344054] hover:bg-[#F7F9FC] hover:text-[#101828]"
-                    }`}
-                  >
-                    <Icon size={15} className={active ? "text-[#0753BE]" : "text-[#667085]"} aria-hidden="true" />
-                    <span className="truncate">{item.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
+      {/* Streamlined 5-Hub Navigation */}
+      <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-4" aria-label="Workspace navigation">
+        <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#667085]">
+          Platform Hubs
+        </p>
+        {PRIMARY_HUBS.map((hub) => {
+          const Icon = hub.icon;
+          const active = activeHub.id === hub.id;
+          return (
+            <Link
+              key={hub.id}
+              href={hub.href}
+              onClick={() => setMobileNavOpen(false)}
+              className={`group flex items-start gap-2.5 rounded-xl px-3 py-2.5 transition ${
+                active
+                  ? "bg-[#EFF8FF] ring-1 ring-[#BFDBFE]"
+                  : "hover:bg-[#F7F9FC]"
+              }`}
+            >
+              <div
+                className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition ${
+                  active ? "bg-[#0753BE] text-white" : "bg-[#F2F4F7] text-[#475467] group-hover:bg-white group-hover:text-[#0753BE]"
+                }`}
+              >
+                <Icon size={14} aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className={`truncate text-[13px] ${active ? "font-bold text-[#061125]" : "font-semibold text-[#101828]"}`}>
+                    {hub.label}
+                  </span>
+                  {hub.badge && (
+                    <span className="shrink-0 rounded bg-[#0753BE] px-1.5 py-0.5 font-mono text-[9px] font-bold text-white">
+                      {hub.badge}
+                    </span>
+                  )}
+                </div>
+                <span className="mt-0.5 block truncate text-[11px] text-[#667085]">{hub.subtitle}</span>
+              </div>
+            </Link>
+          );
+        })}
+
+        {/* One-Click Jump Box */}
+        <div className="mt-5 rounded-xl border border-[#BFDBFE] bg-gradient-to-br from-[#EFF8FF] to-white p-3">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0753BE]">
+            <Sparkles size={13} aria-hidden="true" />
+            New to MetricHawk?
           </div>
-        ))}
+          <p className="mt-1 text-[11px] leading-4 text-[#475467]">
+            Run audits, ML forecasts, experiments &amp; AI briefs together from one tab.
+          </p>
+          <Link
+            href="/app/intelligence"
+            onClick={() => setMobileNavOpen(false)}
+            className="mt-2.5 block rounded-lg bg-[#0753BE] py-1.5 text-center text-[11px] font-semibold text-white transition hover:bg-[#0269D7]"
+          >
+            Open All-in-One Studio
+          </Link>
+        </div>
       </nav>
 
+      {/* Footer RBAC Role Switcher */}
       <div className="border-t border-[#E4E7EC] p-3.5">
-        <div className="rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] p-2.5">
+        <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#101828]">Access role</span>
-            <span className="font-mono text-[10px] uppercase text-[#667085]">{role}</span>
+            <span className="font-mono text-[10px] uppercase text-[#0753BE]">{role}</span>
           </div>
           <select
             aria-label="Workspace access role"
             value={role}
             onChange={(e) => setRole(e.target.value as WorkspaceRole)}
-            className="mt-1.5 w-full rounded-md border border-[#E4E7EC] bg-white px-2 py-1 text-xs font-medium text-[#344054]"
+            className="mt-1.5 w-full rounded-lg border border-[#E4E7EC] bg-white px-2 py-1 text-xs font-medium text-[#344054]"
           >
             <option value="owner">Owner</option>
             <option value="admin">Admin</option>
@@ -235,23 +238,24 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[#F7F9FC] text-[#101828]">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r border-[#E4E7EC] bg-white lg:block">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[256px] border-r border-[#E4E7EC] bg-white lg:block">
         {SidebarContent}
       </aside>
 
       {mobileNavOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div className="fixed inset-0 bg-[#060F23]/50" onClick={() => setMobileNavOpen(false)} />
-          <div className="relative z-50 w-[264px] max-w-[85vw] border-r border-[#E4E7EC] bg-white shadow-xl">
+          <div className="relative z-50 w-[268px] max-w-[85vw] border-r border-[#E4E7EC] bg-white shadow-xl">
             {SidebarContent}
           </div>
         </div>
       )}
 
-      <div className="lg:pl-[248px]">
-        <header className="sticky top-0 z-10 border-b border-[#E4E7EC] bg-white/95 backdrop-blur-sm">
+      <div className="lg:pl-[256px]">
+        {/* Clean Single-Row Top Header */}
+        <header className="sticky top-0 z-10 border-b border-[#E4E7EC] bg-white/95 backdrop-blur-md">
           <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 py-2 md:px-7">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
@@ -261,23 +265,31 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 <Menu size={17} />
               </button>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1.5 text-xs text-[#667085]">
-                  <Database size={13} className="text-[#0753BE]" aria-hidden="true" />
-                  <span className="font-semibold text-[#061125]">{activeProduct.name}</span>
-                </div>
-                <select
-                  aria-label="Active environment"
-                  value={environment}
-                  onChange={(e) => setEnvironment(e.target.value as EnvironmentKind)}
-                  className="rounded-md border border-[#E4E7EC] bg-[#F7F9FC] px-2 py-1 text-xs font-semibold text-[#344054]"
-                >
-                  <option value="development">Development</option>
-                  <option value="staging">Staging</option>
-                  <option value="production">Production</option>
-                </select>
-                <EnvironmentBadge kind={environment} />
+              <div className="flex items-center gap-1.5 text-xs text-[#667085]">
+                <Database size={13} className="text-[#0753BE]" aria-hidden="true" />
+                <span className="font-semibold text-[#061125]">{activeProduct.name}</span>
               </div>
+
+              <select
+                aria-label="Active environment"
+                value={environment}
+                onChange={(e) => setEnvironment(e.target.value as EnvironmentKind)}
+                className="rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-2.5 py-1 text-xs font-semibold text-[#344054]"
+              >
+                <option value="development">Development</option>
+                <option value="staging">Staging</option>
+                <option value="production">Production</option>
+              </select>
+
+              <EnvironmentBadge kind={environment} />
+
+              {isEmptyMode ? (
+                <StatusPill label="EMPTY" tone="neutral" />
+              ) : apiOnline && dataMode === "auto" ? (
+                <StatusPill label="LIVE" tone="success" />
+              ) : (
+                <StatusPill label="SANDBOX" tone="violet" title="Simulated workspace telemetry active" />
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -287,7 +299,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 className="inline-flex items-center gap-2 rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-2.5 py-1.5 text-xs text-[#667085] hover:border-[#D0D5DD] hover:text-[#101828]"
               >
                 <Search size={13} aria-hidden="true" />
-                <span className="hidden sm:inline">Search</span>
+                <span className="hidden sm:inline">Quick jump</span>
                 <kbd className="rounded border border-[#E4E7EC] bg-white px-1 py-0.5 font-mono text-[10px] text-[#667085]">
                   ⌘K
                 </kbd>
@@ -299,65 +311,69 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 onChange={(e) => setDateRange(e.target.value as DateRangePreset)}
                 className="rounded-lg border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#344054]"
               >
-                <option value="7d">Last 7 days</option>
-                <option value="14d">Last 14 days</option>
-                <option value="30d">Last 30 days</option>
-                <option value="90d">Last 90 days</option>
+                <option value="7d">7 days</option>
+                <option value="14d">14 days</option>
+                <option value="30d">30 days</option>
+                <option value="90d">90 days</option>
               </select>
 
-              <select
-                aria-label="Display timezone"
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value as TimezoneChoice)}
-                className="hidden rounded-lg border border-[#E4E7EC] bg-white px-2.5 py-1.5 font-mono text-xs text-[#344054] sm:block"
-              >
-                <option value="UTC">UTC</option>
-                <option value="Asia/Kolkata">Asia/Kolkata</option>
-                <option value="America/New_York">America/New_York</option>
-                <option value="Europe/London">Europe/London</option>
-              </select>
+              {/* Compact Display & Mode Popover */}
+              <div ref={prefsRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setPrefsOpen((p) => !p)}
+                  aria-expanded={prefsOpen}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#344054] hover:bg-[#F7F9FC]"
+                >
+                  <SlidersHorizontal size={13} className="text-[#667085]" aria-hidden="true" />
+                  <span className="hidden md:inline">View</span>
+                </button>
+                {prefsOpen && (
+                  <div className="surface-raised absolute right-0 top-full z-30 mt-2 w-64 p-3.5 text-xs">
+                    <p className="font-bold text-[#061125]">Workspace View Settings</p>
+                    <div className="mt-3 space-y-3">
+                      <div>
+                        <label htmlFor="tz-pref" className="block text-[11px] font-semibold text-[#475467]">
+                          Timezone
+                        </label>
+                        <select
+                          id="tz-pref"
+                          value={timezone}
+                          onChange={(e) => setTimezone(e.target.value as TimezoneChoice)}
+                          className="mt-1 w-full rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-2.5 py-1.5 font-mono text-xs text-[#344054]"
+                        >
+                          <option value="UTC">UTC</option>
+                          <option value="Asia/Kolkata">Asia/Kolkata</option>
+                          <option value="America/New_York">America/New_York</option>
+                          <option value="Europe/London">Europe/London</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="mode-pref" className="block text-[11px] font-semibold text-[#475467]">
+                          Telemetry Source
+                        </label>
+                        <select
+                          id="mode-pref"
+                          value={dataMode}
+                          onChange={(e) => setDataMode(e.target.value as DataMode)}
+                          className="mt-1 w-full rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-2.5 py-1.5 text-xs font-medium text-[#344054]"
+                        >
+                          <option value="auto">{apiOnline ? "Live Workspace" : "Sandbox Telemetry"}</option>
+                          <option value="sandbox">Sandbox Telemetry</option>
+                          <option value="empty">Empty Workspace</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
 
-              <select
-                aria-label="Workspace data mode"
-                value={dataMode}
-                onChange={(e) => setDataMode(e.target.value as DataMode)}
-                className="rounded-lg border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#344054]"
-              >
-                <option value="auto">{apiOnline ? "Live Workspace" : "Sandbox Telemetry"}</option>
-                <option value="sandbox">Sandbox Telemetry</option>
-                <option value="empty">Empty Workspace</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E7EC] bg-[#F7F9FC] px-4 py-1.5 text-[11px] text-[#475467] md:px-7">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-[#101828]">Context:</span>
-              <span className="font-mono">
-                {workspaceName} / {activeProduct.slug} / {environment} · {dateRange} · {timezone}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              {isEmptyMode ? (
-                <StatusPill label="NO TELEMETRY" tone="neutral" />
-              ) : apiOnline && dataMode === "auto" ? (
-                <StatusPill label="LIVE CONNECTED" tone="success" />
-              ) : (
-                <StatusPill
-                  label="SANDBOX STREAM"
-                  tone="violet"
-                  title="Simulated product telemetry active until your live backend URL responds"
-                />
-              )}
-              <Link href="/docs" className="font-semibold text-[#0753BE] hover:underline">
-                Docs
-              </Link>
               <Suspense>
                 <Show when="signed-out">
                   <SignInButton>
                     <button
                       type="button"
-                      className="rounded border border-[#E4E7EC] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#061125] hover:bg-[#F2F4F7]"
+                      className="rounded-lg border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#061125] hover:bg-[#F7F9FC]"
                     >
                       Sign in
                     </button>
@@ -365,7 +381,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                   <SignUpButton>
                     <button
                       type="button"
-                      className="rounded border border-[#E4E7EC] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0753BE] hover:bg-[#EFF8FF]"
+                      className="rounded-lg bg-[#0753BE] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0269D7]"
                     >
                       Sign up
                     </button>
@@ -380,7 +396,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className="mx-auto min-h-[calc(100vh-128px)] max-w-[1440px] px-4 py-6 focus:outline-none md:px-7 md:py-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto min-h-[calc(100vh-120px)] max-w-[1440px] px-4 py-6 focus:outline-none md:px-7 md:py-7">
           {children}
         </main>
 
@@ -388,9 +404,16 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">
             <span>MetricHawk — Product Intelligence Platform</span>
             <div className="flex items-center gap-4 text-[11px]">
-              <span className="font-mono">Timezone: {timezone}</span>
-              <Link href="/security" className="hover:text-[#0753BE]">Security</Link>
-              <Link href="/docs" className="hover:text-[#0753BE]">API Reference</Link>
+              <span className="font-mono">TZ: {timezone}</span>
+              <Link href="/app/intelligence" className="font-semibold text-[#0753BE] hover:underline">
+                All-in-One Studio
+              </Link>
+              <Link href="/security" className="hover:text-[#0753BE]">
+                Security
+              </Link>
+              <Link href="/docs" className="hover:text-[#0753BE]">
+                API Reference
+              </Link>
             </div>
           </div>
         </footer>
@@ -411,7 +434,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Jump to screen, event schema, metric contract, or experiment..."
+                placeholder="Jump to studio tab, metric contract, event schema, or experiment..."
                 className="w-full bg-transparent text-sm text-[#101828] placeholder:text-[#98A2B3] focus:outline-none"
               />
               <button
