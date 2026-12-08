@@ -2,17 +2,17 @@
 
 **Product:** MetricHawk — Product Intelligence Platform (*Product Analytics & Experiment Integrity*)  
 **Tagline:** *Measure What Matters. Trust What You Learn.*  
-**Scope:** Contains **only remaining/pending tasks**. Completed Phase 1 (frontend/brand), Phase 2 (signed ingestion, `@metrichawk/sdk`, schema lifecycle, expected-action reconciliation & 60-min alert verification), Phase 3 (metric versioning/provenance, product health, saved segments, DB-to-CSV reconciliation), and verified Phase 0/4/5 core engines have been removed.
+**Scope:** Contains completed Phase 0 & Phases 4–6 verification records alongside the remaining human/external pre-pilot milestones. Completed Phase 1 (frontend/brand), Phase 2 (signed ingestion, `@metrichawk/sdk`, schema lifecycle, expected-action reconciliation & 60-min alert verification), Phase 3 (metric versioning/provenance, product health, saved segments, DB-to-CSV reconciliation), and all automated engineering controls (`SEC-001`–`SEC-020`, RLS, worker jobs, Clerk JWKS/MFA) are implemented and verified.
 
 ---
 
-## Remaining Work by Layer
+## Pre-Commercial Pilot Human Milestones
 
-| Layer | Remaining Work |
+| Area | Remaining Action |
 |---|---|
-| **API (`python/metrichawk/api`)** | Clerk/OIDC JWKS signature & MFA verification in staging/production (`DEMO_AUTH_ENABLED=false` outside dev) |
-| **Worker (`python/metrichawk/worker`)** | Periodic scheduled metric-run & fixed-horizon experiment evaluation jobs, backup-restore re-erasure replay automation |
-| **Database & Security** | PostgreSQL RLS (`SET LOCAL` transaction context for Neon pooler), separate runtime/worker/readonly DB roles, `identity_links` isolation, full `SEC-001`–`SEC-020` negative suite |
+| **Clerk Admin Bootstrap (`U-06`)** | Sign up the first admin user on `https://metrichawk.vercel.app/sign-up`, verify Authenticator/Backup MFA, and invite pilot organization members. |
+| **External Legal & DR Review (`P0.7`, `P6.4`)** | Complete external legal counsel sign-off on [PHASE0_COMPLIANCE_AND_RETENTION.md](./PHASE0_COMPLIANCE_AND_RETENTION.md) and run a live tabletop disaster drill using [OPERATIONAL_RUNBOOKS.md](./OPERATIONAL_RUNBOOKS.md). |
+| **Customer Pilot Fieldwork (`P6.5`)** | Conduct 8–12 human customer discovery interviews and 5–8 representative user usability sessions prior to external commercial launch. |
 
 ---
 
@@ -44,7 +44,7 @@
 
 ---
 
-## Phase 6 — Security Hardening, Performance, Accessibility & Pilot Readiness (Gates `G6`, `SG1`–`SG6`)
+## Phase 6 — Security Hardening, Performance, Accessibility & Pilot Readiness (Gates `G6`, `SG1`–`SG6`) — **Engineering Complete**
 
 - [x] **P6.1 Security & Isolation Verification (`SEC-001`–`SEC-020`):** Implemented automated negative tests (`tests/test_phase4_to_phase6.py`) covering cross-tenant IDOR, role bypass, tampered JWT rejection, revoked/wrong-env keys, PII rejection, payload limits, rate limits, CSV formula injection, AI tenant isolation, and post-restore re-erasure replay.
 - [x] **P6.2 Load & Freshness Benchmarks (`§21`):** Added deterministic benchmark harness (`metrichawk/benchmark.py`) and automated query latency assertions (`health`, `funnel`, `cohort`, `PII scanner`). *(Full production load drill against isolated Neon branch optional prior to pilot.)*

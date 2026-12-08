@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import { MarketingShell } from "@/components/shell/marketing-shell";
+import { MarketingPageHero } from "@/components/marketing/page-hero";
 import { StatusPill } from "@/components/ui/status-badge";
 
 const TIERS = [
@@ -23,8 +24,8 @@ const TIERS = [
     name: "Growth",
     price: "Early Access",
     cadence: "For product teams running governed experiments",
-    cta: "Request pilot access",
-    href: "/sign-in",
+    cta: "Get started",
+    href: "/sign-up",
     highlighted: true,
     features: [
       "Production environment isolation & key rotation",
@@ -54,39 +55,32 @@ const TIERS = [
 export default function PricingPage() {
   return (
     <MarketingShell>
-      <section className="border-b border-[#E4E7EC] bg-white">
-        <div className="mx-auto max-w-[1280px] px-5 py-14 md:px-8">
-          <h1 className="text-[36px] font-bold leading-[44px] tracking-tight text-[#061125]">
-            Transparent plans built around measurement integrity
-          </h1>
-          <p className="mt-3 max-w-2xl text-base leading-7 text-[#475467]">
-            Start validating schemas and metric contracts immediately. Upgrade when your team is ready for production
-            experimentation, SSO, and dedicated regional governance.
-          </p>
-        </div>
-      </section>
+      <MarketingPageHero
+        title="Transparent plans built around measurement integrity"
+        description="Start validating schemas and metric contracts immediately. Upgrade when your team is ready for production experimentation, SSO, and dedicated regional governance."
+      />
 
-      <section className="mx-auto max-w-[1280px] px-5 py-12 md:px-8">
+      <section className="mx-auto max-w-[1280px] px-5 py-14 md:px-8">
         <div className="grid gap-6 lg:grid-cols-3">
           {TIERS.map((tier) => (
             <div
               key={tier.name}
-              className={`surface-card flex flex-col justify-between p-6 ${
-                tier.highlighted ? "border-[#0269D7] ring-1 ring-[#0269D7]/20" : ""
+              className={`surface-card flex flex-col justify-between p-7 ${
+                tier.highlighted ? "border-[#0269D7] ring-1 ring-[#0269D7]/25" : ""
               }`}
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-[#061125]">{tier.name}</h2>
+                  <h2 className="font-display text-lg font-bold text-[#061125]">{tier.name}</h2>
                   {tier.highlighted && <StatusPill label="Recommended" tone="info" />}
                 </div>
-                <p className="mt-3 text-3xl font-bold text-[#061125]">{tier.price}</p>
+                <p className="mt-3 font-display text-3xl font-bold text-[#061125]">{tier.price}</p>
                 <p className="mt-1 text-xs text-[#667085]">{tier.cadence}</p>
 
-                <ul className="mt-6 space-y-2.5 text-xs text-[#344054]">
+                <ul className="mt-6 space-y-3 text-sm text-[#344054]">
                   {tier.features.map((feat) => (
-                    <li key={feat} className="flex items-start gap-2">
-                      <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-[#15803D]" />
+                    <li key={feat} className="flex items-start gap-2.5">
+                      <CheckCircle2 size={15} className="mt-1 shrink-0 text-[#15803D]" aria-hidden="true" />
                       <span>{feat}</span>
                     </li>
                   ))}
@@ -95,24 +89,24 @@ export default function PricingPage() {
 
               <Link
                 href={tier.href}
-                className={`mt-7 inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-xs font-semibold ${
+                className={`mt-8 inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-xs font-semibold transition ${
                   tier.highlighted
                     ? "bg-[#0753BE] text-white hover:bg-[#0269D7]"
                     : "border border-[#E4E7EC] bg-white text-[#061125] hover:bg-[#F7F9FC]"
                 }`}
               >
-                {tier.cta}
-                <ArrowRight size={14} />
+                <span>{tier.cta}</span>
+                <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>
           ))}
         </div>
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E4E7EC] bg-white p-5 text-xs text-[#475467]">
-          <div className="flex items-center gap-2.5">
-            <ShieldCheck size={18} className="text-[#0753BE]" />
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E4E7EC] bg-white p-6 text-sm text-[#475467]">
+          <div className="flex items-center gap-3">
+            <ShieldCheck size={20} className="shrink-0 text-[#0753BE]" aria-hidden="true" />
             <span>
-              Commercial Growth & Enterprise onboarding includes tailored volume limits and privacy review before production telemetry begins.
+              Commercial Growth &amp; Enterprise onboarding includes tailored volume limits and privacy review before production telemetry begins.
             </span>
           </div>
           <Link href="/docs" className="font-semibold text-[#0753BE] hover:underline">

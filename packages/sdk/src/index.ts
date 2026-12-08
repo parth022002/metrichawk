@@ -73,7 +73,6 @@ const DENIED_KEYS = new Set([
   "full_name",
   "address",
   "document_text",
-  "document_text",
   "prompt",
   "message_body",
   "content",

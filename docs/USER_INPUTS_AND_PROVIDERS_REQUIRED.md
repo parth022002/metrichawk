@@ -21,9 +21,9 @@
 
 | Item | Current State | Operational Follow-Up Before Commercial Pilot |
 |---|---|---|
-| **Clerk Auth & Organizations** | `MetricHwak` (`app_3N6QQLqixlmA9Bgh60EBVzVxfOl`), Organizations (`membership optional`), Authenticator App + Backup MFA enabled, FastAPI JWKS/OIDC live | Provision Clerk production instance once custom domain DNS is attached |
+| **Clerk Auth & Organizations** | `MetricHawk` (`app_3N6QQLqixlmA9Bgh60EBVzVxfOl`), Organizations (`membership optional`), Authenticator App + Backup MFA enabled, FastAPI JWKS/OIDC live | Provision Clerk production instance once custom domain DNS is attached |
 | **Vercel & Render + Sentry + OTLP** | Live on `https://metrichawk.vercel.app` and `https://metrichawk-api.onrender.com` with `sentry_enabled: true` & `otlp_configured: true` | Optionally add `SENTRY_AUTH_TOKEN` in Vercel for source maps |
-| **Neon DB & Postgres RLS** | Schema `0001_initial` + Alembic `0002_rls_tenant_isolation` (`set_tenant_rls_context`) implemented | Apply `0002` + create separate Neon staging/prod branches & least-privilege roles |
+| **Neon DB & Postgres RLS** | Schema `0001_initial` + Alembic `0002_rls_tenant_isolation` (`set_tenant_rls_context`) applied live on Neon | Provision dedicated Neon staging/prod branches & least-privilege roles when scaling beyond beta |
 
 ---
 

@@ -12,12 +12,12 @@ export default function SignInPage() {
           <SignIn />
         </Suspense>
         <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[#667085]">
-          <span>Want to preview sample telemetry first?</span>
+          <span>Want to preview sandbox telemetry first?</span>
           <Link
             href="/app"
             className="inline-flex items-center gap-1 font-semibold text-[#0753BE] hover:underline"
           >
-            <span>Explore interactive workspace</span>
+            <span>Open workspace</span>
             <ArrowRight size={13} aria-hidden="true" />
           </Link>
         </div>

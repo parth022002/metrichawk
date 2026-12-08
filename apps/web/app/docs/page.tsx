@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { Check, Copy, Code2 } from "lucide-react";
 import { MarketingShell } from "@/components/shell/marketing-shell";
+import { MarketingPageHero } from "@/components/marketing/page-hero";
 
 const SDK_SNIPPET = `import { MetricHawkClient } from "@metrichawk/sdk";
 
 const metrichawk = new MetricHawkClient({
-  ingestionUrl: process.env.NEXT_PUBLIC_METRICHAWK_URL!,
+  ingestionUrl: process.env.NEXT_PUBLIC_API_BASE_URL!,
   writeKey: process.env.NEXT_PUBLIC_METRICHAWK_WRITE_KEY!,
   platform: "web",
   batchSize: 20,
@@ -43,7 +44,7 @@ const ENVELOPE_SNIPPET = `{
         "duration_bucket": "30_60s",
         "model_tier": "standard"
       },
-      "context": { "sdk_version": "0.1.0", "platform": "web" },
+      "context": { "sdk_version": "0.2.0", "platform": "web" },
       "consent": { "analytics": true }
     }
   ]
@@ -60,18 +61,24 @@ export default function DocsPage() {
 
   return (
     <MarketingShell>
-      <section className="border-b border-[#E4E7EC] bg-white">
-        <div className="mx-auto max-w-[1280px] px-5 py-12 md:px-8">
-          <h1 className="text-[36px] font-bold leading-[44px] tracking-tight text-[#061125]">
-            MetricHawk Developer Documentation
-          </h1>
-          <p className="mt-3 max-w-3xl text-base leading-7 text-[#475467]">
-            Reference specification for <code className="rounded bg-[#F2F4F7] px-1.5 py-0.5 text-sm">@metrichawk/sdk</code>, the canonical event envelope, ingestion API contracts, and deterministic retry rules.
-          </p>
-        </div>
-      </section>
+      <MarketingPageHero
+        title="MetricHawk Developer Documentation"
+        description={
+          <>
+            Reference specification for{" "}
+            <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-sm text-[#7DD3FC]">
+              @metrichawk/sdk
+            </code>
+            , the canonical event envelope, ingestion API contracts, and deterministic retry rules.
+          </>
+        }
+        actions={[
+          { href: "/app/integrations", label: "Generate ingestion key", variant: "primary" },
+          { href: "/integrations", label: "Integration matrix", variant: "secondary" },
+        ]}
+      />
 
-      <section className="mx-auto max-w-[1280px] space-y-8 px-5 py-10 md:px-8">
+      <section className="mx-auto max-w-[1280px] space-y-8 px-5 py-12 md:px-8">
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="surface-card overflow-hidden">
             <div className="flex items-center justify-between border-b border-[#E4E7EC] px-5 py-3.5">
@@ -112,46 +119,46 @@ export default function DocsPage() {
         </div>
 
         <div className="surface-card overflow-hidden">
-          <div className="border-b border-[#E4E7EC] px-5 py-4">
-            <h2 className="text-base font-bold text-[#061125]">API Error Codes & SDK Retry Policy</h2>
+          <div className="border-b border-[#E4E7EC] px-6 py-4">
+            <h2 className="font-display text-base font-bold text-[#061125]">API Error Codes &amp; SDK Retry Policy</h2>
             <p className="mt-1 text-xs text-[#667085]">
               Retry defaults: 500 ms base, exponential growth capped at 30 seconds, ±20% jitter, max 8 attempts / 15 minutes in volatile browser memory.
             </p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E4E7EC] bg-[#F7F9FC] text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
+            <table className="w-full min-w-[680px] text-left text-xs">
+              <thead className="border-b border-[#E4E7EC] bg-[#F7F9FC] font-mono text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
                 <tr>
-                  <th className="px-5 py-3">HTTP / Code</th>
-                  <th className="px-5 py-3">Meaning</th>
-                  <th className="px-5 py-3">Client / SDK Action</th>
+                  <th className="px-6 py-3.5">HTTP / Code</th>
+                  <th className="px-6 py-3.5">Meaning</th>
+                  <th className="px-6 py-3.5">Client / SDK Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E7EC] text-[#344054]">
                 <tr>
-                  <td className="px-5 py-3 font-mono font-semibold text-[#B42318]">400 INVALID_ENVELOPE</td>
-                  <td className="px-5 py-3">Malformed or missing required envelope fields.</td>
-                  <td className="px-5 py-3">Do not retry unchanged; fix payload structure.</td>
+                  <td className="px-6 py-3.5 font-mono font-semibold text-[#B42318]">400 INVALID_ENVELOPE</td>
+                  <td className="px-6 py-3.5">Malformed or missing required envelope fields.</td>
+                  <td className="px-6 py-3.5">Do not retry unchanged; fix payload structure.</td>
                 </tr>
                 <tr>
-                  <td className="px-5 py-3 font-mono font-semibold text-[#B42318]">401 INVALID_INGESTION_KEY</td>
-                  <td className="px-5 py-3">Key invalid, revoked, or mismatched environment.</td>
-                  <td className="px-5 py-3">Do not retry; verify environment key scope.</td>
+                  <td className="px-6 py-3.5 font-mono font-semibold text-[#B42318]">401 INVALID_INGESTION_KEY</td>
+                  <td className="px-6 py-3.5">Key invalid, revoked, or mismatched environment.</td>
+                  <td className="px-6 py-3.5">Do not retry; verify environment key scope.</td>
                 </tr>
                 <tr>
-                  <td className="px-5 py-3 font-mono font-semibold text-[#B54708]">413 PAYLOAD_TOO_LARGE</td>
-                  <td className="px-5 py-3">Exceeds 100 events, 256 KB request, or 16 KB/event cap.</td>
-                  <td className="px-5 py-3">Split batch; do not retry unchanged.</td>
+                  <td className="px-6 py-3.5 font-mono font-semibold text-[#B54708]">413 PAYLOAD_TOO_LARGE</td>
+                  <td className="px-6 py-3.5">Exceeds 100 events, 256 KB request, or 16 KB/event cap.</td>
+                  <td className="px-6 py-3.5">Split batch; do not retry unchanged.</td>
                 </tr>
                 <tr>
-                  <td className="px-5 py-3 font-mono font-semibold text-[#B42318]">422 SCHEMA_VALIDATION_FAILED</td>
-                  <td className="px-5 py-3">Missing required property, type conflict, or forbidden PII key.</td>
-                  <td className="px-5 py-3">Inspect Event Quality Centre; repair emitter or contract.</td>
+                  <td className="px-6 py-3.5 font-mono font-semibold text-[#B42318]">422 SCHEMA_VALIDATION_FAILED</td>
+                  <td className="px-6 py-3.5">Missing required property, type conflict, or forbidden PII key.</td>
+                  <td className="px-6 py-3.5">Inspect Event Quality Centre; repair emitter or contract.</td>
                 </tr>
                 <tr>
-                  <td className="px-5 py-3 font-mono font-semibold text-[#175CD3]">429 RATE_LIMITED</td>
-                  <td className="px-5 py-3">Per-key or shared Redis rate quota reached.</td>
-                  <td className="px-5 py-3">Respect Retry-After header; keep identical event_id.</td>
+                  <td className="px-6 py-3.5 font-mono font-semibold text-[#175CD3]">429 RATE_LIMITED</td>
+                  <td className="px-6 py-3.5">Per-key or shared Redis rate quota reached.</td>
+                  <td className="px-6 py-3.5">Respect Retry-After header; keep identical event_id.</td>
                 </tr>
               </tbody>
             </table>

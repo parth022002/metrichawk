@@ -3,30 +3,29 @@
 import { useState } from "react";
 import { Check, Copy, Terminal } from "lucide-react";
 
-const TS_SNIPPET = `import { MetricHawk } from "@metrichawk/sdk";
+const TS_SNIPPET = `import { MetricHawkClient } from "@metrichawk/sdk";
 
-const hawk = new MetricHawk({
-  writeKey: process.env.METRICHAWK_WRITE_KEY,
-  environment: "production",
-  strictSchemas: true,
+const metrichawk = new MetricHawkClient({
+  ingestionUrl: process.env.NEXT_PUBLIC_API_BASE_URL!,
+  writeKey: process.env.NEXT_PUBLIC_METRICHAWK_WRITE_KEY!,
+  platform: "web",
 });
 
+// Fail-closed until host consent is granted
+metrichawk.setConsent({ analytics: true });
+metrichawk.identify("usr_7d6b2a");
+
 // Validated against approved v2 schema before ingestion
-await hawk.track({
-  eventName: "first_analysis_completed",
-  schemaVersion: 2,
-  userId: hashedAccountToken,
-  properties: {
-    model_tier: "pro",
-    latency_ms: 412,
-    chart_type: "cohort_retention",
-  },
-});`;
+await metrichawk.track("first_analysis_completed", {
+  model_tier: "pro",
+  duration_bucket: "30_60s",
+  chart_type: "cohort_retention",
+}, 2);`;
 
 const CONTRACT_SNIPPET = `{
-  "slug": "activation_rate",
-  "version": "2.1.0",
-  "owner": "@product-growth",
+  "slug": "activation_7d",
+  "version": 1,
+  "owner": "growth-engineering",
   "numerator": "COUNT_DISTINCT(first_analysis_completed.user_id)",
   "denominator": "COUNT_DISTINCT(signup_completed.user_id)",
   "eligibility": "account_type != 'internal_qa'",

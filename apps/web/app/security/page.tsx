@@ -1,6 +1,6 @@
-import Link from "next/link";
-import { ArrowRight, Ban, Database, KeyRound, Lock, ShieldCheck, Sparkles } from "lucide-react";
+import { Ban, Database, KeyRound, Lock, ShieldCheck, Sparkles } from "lucide-react";
 import { MarketingShell } from "@/components/shell/marketing-shell";
+import { MarketingPageHero } from "@/components/marketing/page-hero";
 
 const CONTROLS = [
   {
@@ -19,7 +19,7 @@ const CONTROLS = [
     icon: Database,
     title: "Tenant & Environment Isolation",
     detail:
-      "Every API route, background worker job, export, and AI adapter call resolves workspace membership server-side and separates Development, Staging, and Production telemetry.",
+      "Every API route, background worker job, export, and AI adapter call resolves workspace membership server-side and separates Development, Staging, and Production telemetry via PostgreSQL RLS.",
   },
   {
     icon: Sparkles,
@@ -44,34 +44,26 @@ const CONTROLS = [
 export default function SecurityPage() {
   return (
     <MarketingShell>
-      <section className="border-b border-[#E4E7EC] bg-white">
-        <div className="mx-auto max-w-[1280px] px-5 py-14 md:px-8">
-          <h1 className="text-[36px] font-bold leading-[44px] tracking-tight text-[#061125]">
-            Security, Privacy & Safety Standard
-          </h1>
-          <p className="mt-3 max-w-3xl text-base leading-7 text-[#475467]">
-            MetricHawk enforces privacy-by-design and strict tenant boundaries across ingestion, analysis, and AI explanation.
-            No unearned compliance certifications are claimed on this development baseline.
-          </p>
-          <div className="mt-6">
-            <Link href="/app/governance" className="inline-flex items-center gap-2 rounded-lg bg-[#0753BE] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0269D7]">
-              Inspect Governance Console <ArrowRight size={15} />
-            </Link>
-          </div>
-        </div>
-      </section>
+      <MarketingPageHero
+        title="Security, Privacy & Safety Standard"
+        description="MetricHawk enforces privacy-by-design and strict tenant boundaries across ingestion, analysis, and AI explanation. No unearned compliance certifications are claimed on this baseline."
+        actions={[
+          { href: "/app/governance", label: "Inspect Governance Console", variant: "primary" },
+          { href: "/docs", label: "Read API Security Contract", variant: "secondary" },
+        ]}
+      />
 
-      <section className="mx-auto max-w-[1280px] px-5 py-12 md:px-8">
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <section className="mx-auto max-w-[1280px] px-5 py-14 md:px-8">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {CONTROLS.map((c) => {
             const Icon = c.icon;
             return (
               <div key={c.title} className="surface-card p-6">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#EFF8FF] text-[#0753BE]">
-                  <Icon size={18} />
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF8FF] text-[#0753BE]">
+                  <Icon size={19} aria-hidden="true" />
                 </div>
-                <h2 className="mt-4 text-base font-bold text-[#061125]">{c.title}</h2>
-                <p className="mt-2 text-xs leading-5 text-[#475467]">{c.detail}</p>
+                <h2 className="mt-4 font-display text-base font-bold text-[#061125]">{c.title}</h2>
+                <p className="mt-2 text-sm leading-6 text-[#475467]">{c.detail}</p>
               </div>
             );
           })}
