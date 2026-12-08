@@ -135,7 +135,7 @@ export default function WorkspaceOverviewPage() {
               <p className="mt-0.5 text-xs opacity-90">
                 {apiOnline
                   ? "Connected to live telemetry and statistical inference engine."
-                  : "Interactive demo mode active — exploring sample workspace telemetry. Connect your API URL in settings to inspect live product traffic."}
+                  : "Simulated workspace telemetry active — connect your ingestion endpoint in Integration setup to inspect live product events."}
               </p>
             </div>
           </div>

@@ -321,8 +321,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 onChange={(e) => setDataMode(e.target.value as DataMode)}
                 className="rounded-lg border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#344054]"
               >
-                <option value="auto">{apiOnline ? "Live Workspace" : "Demo Data"}</option>
-                <option value="sandbox">Demo Data</option>
+                <option value="auto">{apiOnline ? "Live Workspace" : "Sandbox Telemetry"}</option>
+                <option value="sandbox">Sandbox Telemetry</option>
                 <option value="empty">Empty Workspace</option>
               </select>
             </div>
@@ -342,9 +342,9 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 <StatusPill label="LIVE CONNECTED" tone="success" />
               ) : (
                 <StatusPill
-                  label="DEMO MODE"
+                  label="SANDBOX STREAM"
                   tone="violet"
-                  title="Showing sample product telemetry until your production API URL is connected"
+                  title="Simulated product telemetry active until your live backend URL responds"
                 />
               )}
               <Link href="/docs" className="font-semibold text-[#0753BE] hover:underline">
