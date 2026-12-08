@@ -31,7 +31,7 @@ export async function apiRequest<T>(
       ...fetchOptions,
       headers: { ...buildHeaders(authToken, workspaceId), ...(fetchOptions.headers ?? {}) },
       cache: "no-store",
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) {
       let detail = `HTTP ${res.status}`;

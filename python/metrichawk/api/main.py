@@ -15,6 +15,7 @@ from metrichawk.api.governance import router as governance_router
 from metrichawk.api.health import router as health_router
 from metrichawk.api.ingest import router as ingest_router
 from metrichawk.api.instrumentation import router as instrumentation_router
+from metrichawk.api.intelligence import router as intelligence_router
 from metrichawk.api.keys import router as keys_router
 from metrichawk.api.metrics import router as metrics_router
 from metrichawk.api.products import router as products_router
@@ -98,6 +99,7 @@ app.include_router(experiments_router)
 app.include_router(decisions_router)
 app.include_router(ai_router)
 app.include_router(governance_router)
+app.include_router(intelligence_router)
 
 
 @app.get("/")

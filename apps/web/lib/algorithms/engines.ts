@@ -573,15 +573,18 @@ export function compileHawkVerifyAI(
   draftText: string,
   experiment: ExperimentRecord,
   itt: HawkGateITTAnalysis,
-  preflightStatus: PreflightCheckStatus
+  preflightStatus: PreflightCheckStatus,
+  extraNumbers: Array<number | string> = []
 ): {
   claims: ReconciledClaim[];
   overallVerified: boolean;
   allowedNumbers: string[];
 } {
   const allowedNumericPool = new Set<string>([
+    String(itt.ittControlRatePct),
     itt.ittControlRatePct.toFixed(2),
     itt.ittControlRatePct.toFixed(1),
+    String(itt.ittTreatmentRatePct),
     itt.ittTreatmentRatePct.toFixed(2),
     itt.ittTreatmentRatePct.toFixed(1),
     Math.abs(itt.ittAbsoluteLiftPp).toFixed(2),
@@ -590,6 +593,7 @@ export function compileHawkVerifyAI(
     itt.ittCi95HighPp.toFixed(2),
     itt.ittPValue.toFixed(4),
     itt.ittPValue.toFixed(3),
+    String(itt.ittPValue),
     String(itt.controlAssigned),
     String(itt.treatmentAssigned),
     String(itt.controlExposed),
@@ -599,6 +603,7 @@ export function compileHawkVerifyAI(
     String(experiment.horizon_days),
     String(experiment.days_elapsed),
     ...(itt.caceLiftPp !== null ? [Math.abs(itt.caceLiftPp).toFixed(2), Math.abs(itt.caceLiftPp).toFixed(1)] : []),
+    ...extraNumbers.map((n) => String(n)),
   ]);
 
   const sentences = draftText

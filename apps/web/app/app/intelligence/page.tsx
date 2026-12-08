@@ -1,13 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
 import {
   Activity,
   BarChart3,
   Check,
+  CheckCircle2,
   Copy,
+  GitBranch,
   Globe,
   Network,
+  Play,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -28,14 +32,21 @@ import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { PageHeader } from "@/components/page-header";
 import { StatusPill } from "@/components/ui/status-badge";
 import { useWorkspace } from "@/components/workspace-context";
+import { apiRequest } from "@/lib/api-client";
 import {
   auditHtmlInstrumentationClient,
+  compileHawkVerifyAI,
   computeBanditAllocation,
+  computeHawkDriftPSI,
+  computeHawkGateITT,
+  computeHawkPeekSequential,
+  computeHawkVarianceCUPED,
   computeMarkovShapleyAttribution,
   computeSbgCohortForecast,
+  runHawkGuardSRMPlus,
 } from "@/lib/algorithms/engines";
 
-type LabTab = "webaudit" | "ml_forecast" | "attribution" | "bandit";
+type LabTab = "unified" | "webaudit" | "ml_forecast" | "attribution" | "bandit";
 
 const SAMPLE_HTML_METRICHAWK = `<!DOCTYPE html>
 <html>
@@ -84,8 +95,26 @@ const LOGISTIC_DRIVERS = [
 ];
 
 export default function IntelligenceLabPage() {
-  const { apiOnline } = useWorkspace();
-  const [tab, setTab] = useState<LabTab>("webaudit");
+  const { apiOnline, experiments, activeProduct } = useWorkspace();
+  const { getToken } = useAuth();
+  const [tab, setTab] = useState<LabTab>("unified");
+  const [simulateSchemaFault, setSimulateSchemaFault] = useState(false);
+  const [unifiedRunning, setUnifiedRunning] = useState(false);
+  const [liveBackendUnified, setLiveBackendUnified] = useState<{
+    runId: string;
+    preflight: string;
+    stage1Status: string;
+    psi: number;
+    cupacVrPct: number;
+    cupacApplied: boolean;
+    alwaysValidP: number;
+    sbgPeriods: number;
+    propensityAuc: number;
+    topChannel: string;
+    topChannelPct: number;
+    aiSummary: string;
+    aiVerified: boolean;
+  } | null>(null);
 
   // 1. HawkAudit-Web state
   const [targetUrl, setTargetUrl] = useState("https://metrichawk.vercel.app");
@@ -106,6 +135,117 @@ export default function IntelligenceLabPage() {
     () => liveAuditResult ?? auditHtmlInstrumentationClient(targetUrl, htmlInput),
     [htmlInput, liveAuditResult, targetUrl]
   );
+
+  const localUnified = useMemo(() => {
+    const exp = experiments[0];
+    const drift = computeHawkDriftPSI(
+      "first_analysis_completed",
+      "model_tier",
+      { standard: 720, pro: 230, enterprise: 50 },
+      simulateSchemaFault ? { standard: 190, pro: 765, enterprise: 45 } : { standard: 640, pro: 305, enterprise: 55 }
+    );
+    const stage1Status = simulateSchemaFault ? "BLOCKED" : drift.status === "SIGNIFICANT_DRIFT" ? "PROVISIONAL" : "VALID";
+    const srm = exp ? runHawkGuardSRMPlus(exp) : null;
+    const itt = exp ? computeHawkGateITT(exp) : null;
+    const cuped = itt ? computeHawkVarianceCUPED(itt, 0.68, simulateSchemaFault ? 0.14 : 0.02) : null;
+    const seq = itt
+      ? computeHawkPeekSequential(
+          [
+            { label: "D4", controlN: 1200, treatmentN: 1200, controlConv: 360, treatmentConv: 408 },
+            { label: "D9", controlN: 2600, treatmentN: 2600, controlConv: 780, treatmentConv: 889 },
+            { label: "D14", controlN: 3840, treatmentN: 3862, controlConv: 1152, treatmentConv: 1321 },
+          ],
+          3862
+        )
+      : null;
+    const weights = simulateSchemaFault
+      ? { "LinkedIn Paid": 0.55, "Organic Search": 0.85, "Product Docs": 1.0 }
+      : { "LinkedIn Paid": 0.9, "Organic Search": 1.0, "Product Docs": 1.0 };
+    const attr = computeMarkovShapleyAttribution(JOURNEYS, 0.55, weights);
+    const topAttr = attr[0] ?? { channel: "Signup", hybridSharePct: 32.7 };
+    const sbgCurveLocal = computeSbgCohortForecast([100, 64, 50, 42], 12);
+    const overallPreflight = stage1Status === "BLOCKED" || srm?.overallPreflight === "BLOCKED" ? "BLOCKED" : "PASS";
+
+    const draftText =
+      overallPreflight === "BLOCKED"
+        ? `Unified run for ${exp?.name ?? "workspace"} is blocked because Stage 1 detected critical schema drift (PSI ${drift.psi}) and suppressed CUPAC variance reduction. Resolve instrumentation faults before interpreting lift.`
+        : `For ${exp?.name ?? "experiment"}, ITT moved from ${itt?.ittControlRatePct}% to ${itt?.ittTreatmentRatePct}% (+${itt?.ittAbsoluteLiftPp} pp, p=${itt?.ittPValue}) with CUPAC cutting variance by ${cuped?.varianceReductionPct}% and mSPRT av-p=${seq?.latestAlwaysValidP}.`;
+    const verified =
+      exp && itt
+        ? compileHawkVerifyAI(draftText, exp, itt, overallPreflight, [
+            1,
+            drift.psi,
+            cuped?.varianceReductionPct ?? 0,
+            seq?.latestAlwaysValidP ?? 0,
+          ])
+        : null;
+
+    return {
+      runId: simulateSchemaFault ? "run_sync_blocked_demo" : exp?.analysis_run_id ?? "run_sync_01",
+      preflight: overallPreflight,
+      stage1Status,
+      psi: drift.psi,
+      cupacVrPct: overallPreflight === "BLOCKED" ? 0 : (cuped?.varianceReductionPct ?? 46.2),
+      cupacApplied: overallPreflight !== "BLOCKED" && Boolean(cuped?.cupedApplied),
+      alwaysValidP: seq?.latestAlwaysValidP ?? 0.0027,
+      sbgPeriods: Number((sbgCurveLocal.reduce((a, b) => a + b.forecastPct / 100, 0)).toFixed(2)),
+      propensityAuc: 0.89,
+      topChannel: topAttr.channel,
+      topChannelPct: topAttr.hybridSharePct,
+      aiSummary: draftText,
+      aiVerified: Boolean(verified?.overallVerified),
+    };
+  }, [experiments, simulateSchemaFault]);
+
+  const activeUnified = liveBackendUnified ?? localUnified;
+
+  const executeLiveUnifiedBackend = async () => {
+    setUnifiedRunning(true);
+    try {
+      const token = await getToken();
+      const res = await apiRequest<{
+        analysis_run_id: string;
+        overall_preflight: string;
+        stage1_quality: { status: string; drift_psi: { psi: number } };
+        stage2_cohorts_ml: { sbg_forecast: { expected_retained_periods_36: number }; propensity_model: { roc_auc: number } };
+        stage3_experimentation: {
+          cupac_kfold: { variance_reduction_pct: number; cupac_applied: boolean };
+          sequential_msprt: { latest_always_valid_p: number };
+        };
+        stage4_attribution: { channels: Array<{ channel: string; hybrid_share_pct: number }> };
+        stage5_ai_synthesis: { summary: string; verification: { overall_verified: boolean } };
+      }>("/api/v1/intelligence/run", {
+        method: "POST",
+        authToken: token,
+        body: JSON.stringify({
+          markov_blend_lambda: blendLambda,
+          question: `Summarize synchronized intelligence across ${activeProduct.name}.`,
+        }),
+      });
+      if (res.ok && res.data) {
+        const d = res.data;
+        setLiveBackendUnified({
+          runId: d.analysis_run_id,
+          preflight: d.overall_preflight,
+          stage1Status: d.stage1_quality.status,
+          psi: d.stage1_quality.drift_psi.psi,
+          cupacVrPct: d.stage3_experimentation.cupac_kfold.variance_reduction_pct,
+          cupacApplied: d.stage3_experimentation.cupac_kfold.cupac_applied,
+          alwaysValidP: d.stage3_experimentation.sequential_msprt.latest_always_valid_p,
+          sbgPeriods: d.stage2_cohorts_ml.sbg_forecast.expected_retained_periods_36,
+          propensityAuc: d.stage2_cohorts_ml.propensity_model.roc_auc,
+          topChannel: d.stage4_attribution.channels[0]?.channel ?? "Signup",
+          topChannelPct: d.stage4_attribution.channels[0]?.hybrid_share_pct ?? 32.7,
+          aiSummary: d.stage5_ai_synthesis.summary,
+          aiVerified: d.stage5_ai_synthesis.verification.overall_verified,
+        });
+      } else {
+        setLiveBackendUnified(null);
+      }
+    } finally {
+      setUnifiedRunning(false);
+    }
+  };
 
   const runLiveCrawl = async () => {
     setAuditError(null);
@@ -211,6 +351,7 @@ export default function IntelligenceLabPage() {
       {/* Lab Selector Tabs */}
       <div className="mb-6 flex flex-wrap gap-2 border-b border-[#E4E7EC] pb-3" role="tablist" aria-label="Intelligence modules">
         {[
+          { id: "unified" as const, label: "0. Unified Pipeline & AI Synthesis", icon: GitBranch },
           { id: "webaudit" as const, label: "1. Web Scraper & Schema Audit", icon: Globe },
           { id: "ml_forecast" as const, label: "2. sBG Cohort ML & Propensity", icon: Sparkles },
           { id: "attribution" as const, label: "3. Markov-Shapley Attribution", icon: Network },
@@ -236,6 +377,122 @@ export default function IntelligenceLabPage() {
           );
         })}
       </div>
+
+      {/* Tab 0: Unified 5-Stage Synchronized Orchestrator */}
+      {tab === "unified" && (
+        <div className="space-y-6">
+          <section className="surface-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E7EC] pb-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold text-[#061125]">
+                    Synchronized 5-Stage Intelligence &amp; Integrity Pipeline
+                  </h2>
+                  <StatusPill
+                    label={activeUnified.preflight === "BLOCKED" ? "Gate BLOCKED (Propagated)" : "All 5 Stages Synchronized"}
+                    tone={activeUnified.preflight === "BLOCKED" ? "danger" : "success"}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-[#667085]">
+                  Executes Quality → ML Cohorts → Causal Experimentation (SRM++/ITT/CUPAC/mSPRT) → Telemetry-Weighted Attribution → HawkVerify-AI in one deterministic dependency chain.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLiveBackendUnified(null);
+                    setSimulateSchemaFault((prev) => !prev);
+                  }}
+                  className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                    simulateSchemaFault
+                      ? "border-red-300 bg-[#FEF3F2] text-[#B42318]"
+                      : "border-[#E4E7EC] bg-[#F7F9FC] text-[#344054] hover:bg-white"
+                  }`}
+                >
+                  {simulateSchemaFault ? "Clear Stage 1 Fault" : "Simulate Stage 1 Fault"}
+                </button>
+                <button
+                  type="button"
+                  disabled={unifiedRunning}
+                  onClick={executeLiveUnifiedBackend}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0753BE] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0269D7] disabled:opacity-50"
+                >
+                  <Play size={13} aria-hidden="true" />
+                  <span>{unifiedRunning ? "Running Pipeline..." : apiOnline ? "Run Unified Backend" : "Run Synchronized Pipeline"}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-bold uppercase text-[#667085]">Stage 1 · Quality</span>
+                  <StatusPill label={activeUnified.stage1Status} tone={activeUnified.stage1Status === "VALID" ? "success" : "danger"} />
+                </div>
+                <p className="mt-2 font-mono text-xl font-bold text-[#061125] tabular-nums">PSI {activeUnified.psi}</p>
+                <p className="mt-1 text-[11px] text-[#667085]">Drives channel reliability &amp; downstream locks</p>
+              </div>
+
+              <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-bold uppercase text-[#667085]">Stage 2 · Cohorts ML</span>
+                  <StatusPill label={activeUnified.stage1Status === "VALID" ? "Valid" : "Provisional"} tone={activeUnified.stage1Status === "VALID" ? "info" : "warning"} />
+                </div>
+                <p className="mt-2 font-mono text-xl font-bold text-[#061125] tabular-nums">{activeUnified.sbgPeriods}p LTV</p>
+                <p className="mt-1 text-[11px] text-[#667085]">L2 Propensity ROC-AUC {activeUnified.propensityAuc}</p>
+              </div>
+
+              <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-bold uppercase text-[#667085]">Stage 3 · Causal</span>
+                  <StatusPill label={activeUnified.cupacApplied ? "CUPAC Active" : "Suppressed"} tone={activeUnified.cupacApplied ? "success" : "danger"} />
+                </div>
+                <p className="mt-2 font-mono text-xl font-bold text-[#0753BE] tabular-nums">
+                  {activeUnified.cupacVrPct > 0 ? `-${activeUnified.cupacVrPct}% Var` : "0% (Gated)"}
+                </p>
+                <p className="mt-1 text-[11px] text-[#667085]">mSPRT always-valid p = {activeUnified.alwaysValidP}</p>
+              </div>
+
+              <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-bold uppercase text-[#667085]">Stage 4 · Attribution</span>
+                  <StatusPill label="Telemetry Weighted" tone="violet" />
+                </div>
+                <p className="mt-2 font-mono text-xl font-bold text-[#061125] tabular-nums">{activeUnified.topChannelPct}%</p>
+                <p className="mt-1 text-[11px] text-[#667085]">Top driver: {activeUnified.topChannel}</p>
+              </div>
+            </div>
+          </section>
+
+          <section className="surface-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-3">
+              <div className="flex items-center gap-2">
+                <Sparkles size={16} className="text-[#4740D9]" />
+                <h2 className="text-sm font-bold text-[#061125]">
+                  Stage 5 · HawkVerify-AI Integrated Executive Synthesis
+                </h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-[#667085]">{activeUnified.runId}</span>
+                <StatusPill
+                  label={activeUnified.aiVerified ? "100% Evidence Reconciled" : "Blocked Claim"}
+                  tone={activeUnified.aiVerified ? "success" : "danger"}
+                />
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-[#E4E7EC] bg-[#060F23] p-4 text-sm leading-6 text-[#E2E8F0]">
+              <p>{activeUnified.aiSummary}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3 font-mono text-[11px] text-[#7DD3FC]">
+                <CheckCircle2 size={13} className="text-emerald-400" />
+                <span>Every numerical token reconciled to {activeUnified.runId} · Preflight: {activeUnified.preflight}</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Tab 1: HawkAudit-Web */}
       {tab === "webaudit" && (

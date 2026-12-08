@@ -15,7 +15,7 @@ import httpx
 
 from metrichawk.core.config import get_settings
 
-_NUMBER_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])-?\d[\d,]*(?:\.\d+)?(?![A-Za-z0-9_])")
+_NUMBER_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])-?\d[\d,]*(?:\.\d+)?(?:[eE][+-]?\d+)?(?![A-Za-z0-9_])")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 
 _BANNED_CAUSAL_OR_WINNER_PATTERNS = [
@@ -43,7 +43,9 @@ def _extract_numeric_pool(obj: Any) -> set[str]:
             pool.add(str(node))
             pool.add(str(abs(node)))
         elif isinstance(node, float):
-            for dp in (0, 1, 2, 3, 4):
+            pool.add(str(node))
+            pool.add(str(abs(node)))
+            for dp in (0, 1, 2, 3, 4, 5, 6):
                 pool.add(f"{node:.{dp}f}")
                 pool.add(f"{abs(node):.{dp}f}")
         elif isinstance(node, dict):
@@ -205,6 +207,18 @@ class EvidenceExplainer:
                 f"Based on analysis run {result_object['analysis_run_id']} (metric version {metric_ver}), "
                 f"outcome interpretation is blocked because preflight checks failed. "
                 f"Resolve instrumentation or SRM faults before running a new fixed-horizon evaluation."
+            )
+        elif "top_channel" in res and "cupac_variance_reduction_pct" in res:
+            itt_p_str = f"{float(res.get('itt_p_value', 1.0)):.6f}"
+            av_p_str = f"{float(res.get('always_valid_p', 1.0)):.6f}"
+            summary = (
+                f"Unified run {result_object['analysis_run_id']} (metric v{metric_ver}): "
+                f"semantic PSI is {res.get('psi')}, SRM Bayes Factor is {res.get('srm_bayes_factor_10')}, "
+                f"ITT lift is {res.get('itt_absolute_lift_pp')} pp (p={itt_p_str}) with "
+                f"K-fold CUPAC cutting variance by {res.get('cupac_variance_reduction_pct')}% "
+                f"and mSPRT always-valid p={av_p_str}. "
+                f"sBG projects {res.get('sbg_expected_periods')} retained horizon periods (L2 AUC {res.get('propensity_auc')}), "
+                f"while telemetry-weighted Markov-Shapley ranks {res.get('top_channel')} first at {res.get('top_channel_share_pct')}%."
             )
         elif "itt_absolute_lift_pp" in res:
             summary = (
