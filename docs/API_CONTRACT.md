@@ -6,9 +6,22 @@ Base path: `/api/v1`.
 |---|---|---|---|
 | GET | `/health/live` | Process liveness | Public |
 | GET | `/health/ready` | DB readiness | Public |
-| POST | `/ingest/events` | Scoped event ingestion | Environment ingestion key |
-| GET | `/overview` | Workspace/product overview | OIDC or local demo session |
-| GET | `/quality/events` | Recent event statuses | OIDC or local demo session |
+| GET | `/health/observability` | Secret-free Sentry & OTLP telemetry status | Public |
+| POST | `/auth/bootstrap` | Provision & bind workspace/membership from Clerk JWT | Clerk JWT / Demo |
+| GET | `/auth/me` | Current verified user claims & workspace memberships | Clerk JWT / Demo |
+| POST | `/ingest/events` | Scoped event ingestion (optional HMAC signature) | Environment ingestion key |
+| GET | `/overview` | Workspace/product component event summary | OIDC or local demo session |
+| GET | `/quality/events` | Recent event quality issues | OIDC or local demo session |
+| POST | `/quality/reconcile` | Independent host expected-action coverage check | Owner/Admin/Analyst |
+| POST | `/ingestion-keys/{id}/rotate` | Revoke key & issue scoped replacement | Owner/Admin |
+| POST | `/experiments/{id}/submit-review` | Submit experiment draft for peer review | Owner/Admin/Analyst |
+| POST | `/experiments/{id}/approve` | Separate reviewer approval (`draft` -> `active`) | Separate Owner/Admin |
+| POST | `/experiments/{id}/covariate-check` | Pre-assignment covariate SMD balance check | OIDC or local demo session |
+| POST | `/experiments/{id}/analyze` | Fail-closed preflight + ITT/CACE statistical run | Owner/Admin/Analyst |
+| POST | `/experiments/{id}/schedule-evaluation` | Queue fixed-horizon worker evaluation job | Owner/Admin/Analyst |
+| POST | `/governance/erasure` | Queue scoped DPDP/consent erasure job | Owner/Admin (+ MFA if enabled) |
+| POST | `/governance/re-erasure-replay` | Replay historical erasures post DB restore | Owner/Admin (+ MFA if enabled) |
+| POST | `/governance/observability/verify` | Emit & audit clean Sentry verification event | Owner/Admin (+ MFA if enabled) |
 | GET | `/metrics/contracts` | List metric contracts | OIDC or local demo session |
 | POST | `/metrics/contracts` | Create a metric contract draft | OIDC or local demo session |
 | POST | `/metrics/contracts/{id}/approve` | Owner/Admin approves a metric contract | OIDC or local demo session |

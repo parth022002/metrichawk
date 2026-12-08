@@ -378,7 +378,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto min-h-[calc(100vh-128px)] max-w-[1440px] px-4 py-6 md:px-7 md:py-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto min-h-[calc(100vh-128px)] max-w-[1440px] px-4 py-6 focus:outline-none md:px-7 md:py-8">
           {children}
         </main>
 

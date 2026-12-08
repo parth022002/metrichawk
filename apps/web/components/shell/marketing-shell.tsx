@@ -24,6 +24,12 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F9FC] text-[#101828]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#0753BE] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
       <header className="sticky top-0 z-30 border-b border-[#E4E7EC] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-5 md:px-8">
           <Link href="/" className="flex items-center shrink-0" aria-label="MetricHawk homepage">
@@ -153,7 +159,9 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      <main className="flex-1">{children}</main>
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+        {children}
+      </main>
 
       <footer className="border-t border-[#071F42] bg-[#060F23] text-[#E4E7EC]">
         <div className="mx-auto max-w-[1280px] px-5 py-12 md:px-8">

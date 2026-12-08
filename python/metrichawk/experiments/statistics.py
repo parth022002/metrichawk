@@ -289,3 +289,31 @@ def analyze_continuous_welch(
         "df": round(df, 2),
         "p_value": round(float(p_val), 6),
     }
+
+
+def compute_covariate_balance(covariates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Compute Standardized Mean Difference (SMD) across arms for pre-assignment covariates."""
+    results: list[dict[str, Any]] = []
+    for cov in covariates:
+        name = str(cov.get("name", "covariate"))
+        c_vals = [float(v) for v in (cov.get("control_values") or [])]
+        t_vals = [float(v) for v in (cov.get("treatment_values") or [])]
+        if len(c_vals) < 2 or len(t_vals) < 2:
+            results.append({"name": name, "smd": 0.0, "balanced": True, "sample_count": len(c_vals) + len(t_vals)})
+            continue
+        mean_c = float(np.mean(c_vals))
+        mean_t = float(np.mean(t_vals))
+        var_c = float(np.var(c_vals, ddof=1))
+        var_t = float(np.var(t_vals, ddof=1))
+        pooled_sd = math.sqrt((var_c + var_t) / 2.0)
+        smd = 0.0 if pooled_sd == 0.0 else (mean_t - mean_c) / pooled_sd
+        results.append(
+            {
+                "name": name,
+                "smd": round(abs(smd), 4),
+                "signed_smd": round(smd, 4),
+                "balanced": abs(smd) <= 0.10,
+                "sample_count": len(c_vals) + len(t_vals),
+            }
+        )
+    return results

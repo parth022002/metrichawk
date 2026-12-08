@@ -18,6 +18,7 @@ class Principal:
     user_id: str
     workspace_id: str
     role: str
+    mfa_verified: bool = False
 
 
 @lru_cache(maxsize=4)
@@ -35,6 +36,26 @@ def _extract_claim_workspace_id(claims: dict) -> str | None:
         if isinstance(nested_id, str) and nested_id.strip():
             return nested_id.strip()
     return None
+
+
+def _claims_have_mfa(claims: dict) -> bool:
+    """Detect second-factor MFA verification from Clerk `fva` or standard OIDC `amr` claims."""
+    fva = claims.get("fva")
+    if isinstance(fva, list) and len(fva) >= 2 and isinstance(fva[1], (int, float)) and fva[1] >= 0:
+        return True
+    amr = claims.get("amr")
+    if isinstance(amr, list) and any(str(item).lower() in {"mfa", "totp", "otp", "hwk", "swk"} for item in amr):
+        return True
+    return False
+
+
+def require_privileged_mfa(principal: Principal) -> None:
+    """Enforce MFA on Owner/Admin governance mutations when REQUIRE_MFA_FOR_PRIVILEGED is enabled."""
+    if get_settings().require_mfa_for_privileged and not principal.mfa_verified:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "MFA_REQUIRED", "message": "Multi-factor authentication is required for this governance action."},
+        )
 
 
 def verify_oidc_bearer_token(token: str) -> dict:
@@ -77,7 +98,7 @@ def get_principal(
         if membership is None:
             raise HTTPException(status_code=503, detail="Demo workspace is not seeded")
         set_tenant_rls_context(db, settings.demo_workspace_id)
-        return Principal(settings.demo_user_id, settings.demo_workspace_id, membership.role)
+        return Principal(settings.demo_user_id, settings.demo_workspace_id, membership.role, mfa_verified=True)
 
     if not (settings.oidc_issuer and settings.oidc_jwks_url):
         raise HTTPException(status_code=503, detail="OIDC authentication is not configured")
@@ -102,4 +123,4 @@ def get_principal(
         raise HTTPException(status_code=400, detail="X-Workspace-Id is required for multiple workspaces")
     selected = memberships[0]
     set_tenant_rls_context(db, selected.workspace_id)
-    return Principal(user_id, selected.workspace_id, selected.role)
+    return Principal(user_id, selected.workspace_id, selected.role, mfa_verified=_claims_have_mfa(claims))

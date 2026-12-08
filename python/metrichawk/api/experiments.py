@@ -1,6 +1,6 @@
 import uuid
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,8 +17,10 @@ from metrichawk.db.models import (
     ExperimentExposure,
     ExperimentPlan,
     ExperimentResult,
+    Job,
     MetricContract,
     Product,
+    RawEvent,
 )
 from metrichawk.db.session import get_db
 from metrichawk.experiments.assignment import assign_variant_hmac, detect_exposure_anomalies
@@ -26,6 +28,7 @@ from metrichawk.experiments.preflight import Check, aggregate_preflight
 from metrichawk.experiments.statistics import (
     DailyStratumInput,
     analyze_binary_itt_cace,
+    compute_covariate_balance,
     plan_sample_size_with_dilution,
     run_hawkguard_srm_plus,
 )
@@ -67,12 +70,40 @@ class SubjectEventRequest(BaseModel):
     variant: str | None = Field(default=None, min_length=1, max_length=80)
 
 
+class CovariateSeries(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=80)
+    control_values: list[float] = Field(default_factory=list)
+    treatment_values: list[float] = Field(default_factory=list)
+
+
+class CovariateCheckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    covariates: list[CovariateSeries] = Field(min_length=1, max_length=20)
+
+
 class AnalyzeExperimentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     control_outcomes: int = Field(ge=0)
     treatment_outcomes: int = Field(ge=0)
     control_variant_name: str = "control"
     treatment_variant_name: str = "treatment"
+
+
+class ScheduleEvaluationRequest(AnalyzeExperimentRequest):
+    horizon_hours: int = Field(default=0, ge=0, le=2160)
+
+
+def _experiment_or_404(db: Session, workspace_id: str, experiment_id: str) -> ExperimentPlan:
+    experiment = db.scalar(
+        select(ExperimentPlan).where(
+            ExperimentPlan.id == experiment_id,
+            ExperimentPlan.workspace_id == workspace_id,
+        )
+    )
+    if not experiment:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+    return experiment
 
 
 @router.get("")
@@ -158,6 +189,106 @@ def create_experiment(
     return {"id": experiment.id, "name": experiment.name, "status": experiment.status}
 
 
+@router.post("/{experiment_id}/submit-review")
+def submit_experiment_for_review(
+    experiment_id: str,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
+):
+    if principal.role not in {"owner", "admin", "analyst"}:
+        raise HTTPException(status_code=403, detail="Insufficient role")
+    experiment = _experiment_or_404(db, principal.workspace_id, experiment_id)
+    if experiment.status == "in_review":
+        return {"id": experiment.id, "status": experiment.status}
+    if experiment.status != "draft":
+        raise HTTPException(status_code=409, detail="Only draft experiments may be submitted for review")
+    experiment.status = "in_review"
+    db.add(
+        AuditLog(
+            id=str(uuid.uuid4()),
+            workspace_id=principal.workspace_id,
+            actor_user_id=principal.user_id,
+            action="experiment.submitted_for_review",
+            target_type="experiment_plan",
+            target_id=experiment.id,
+            safe_metadata={"plan_version": experiment.plan_version},
+        )
+    )
+    db.commit()
+    return {"id": experiment.id, "status": experiment.status}
+
+
+@router.post("/{experiment_id}/approve")
+def approve_experiment_plan(
+    experiment_id: str,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
+):
+    """Enforce separate-reviewer approval gate before activating an experiment plan (P4.1)."""
+    if principal.role not in {"owner", "admin"}:
+        raise HTTPException(status_code=403, detail="Only workspace Owner/Admin may approve experiment plans")
+    experiment = _experiment_or_404(db, principal.workspace_id, experiment_id)
+    if experiment.status == "active":
+        return {"id": experiment.id, "status": experiment.status}
+    if experiment.status != "in_review":
+        raise HTTPException(status_code=409, detail="Experiment plan must be in_review before approval")
+
+    prior_actors = set(
+        db.scalars(
+            select(AuditLog.actor_user_id).where(
+                AuditLog.workspace_id == principal.workspace_id,
+                AuditLog.target_id == experiment.id,
+                AuditLog.action.in_(["experiment.created", "experiment.submitted_for_review"]),
+            )
+        ).all()
+    )
+    if principal.user_id in prior_actors:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "SELF_REVIEW_FORBIDDEN", "message": "A separate Owner/Admin reviewer must approve this experiment."},
+        )
+
+    experiment.status = "active"
+    db.add(
+        AuditLog(
+            id=str(uuid.uuid4()),
+            workspace_id=principal.workspace_id,
+            actor_user_id=principal.user_id,
+            action="experiment.approved",
+            target_type="experiment_plan",
+            target_id=experiment.id,
+            safe_metadata={"plan_version": experiment.plan_version, "status": "active"},
+        )
+    )
+    db.commit()
+    return {"id": experiment.id, "status": experiment.status}
+
+
+@router.post("/{experiment_id}/stop")
+def stop_experiment(
+    experiment_id: str,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
+):
+    if principal.role not in {"owner", "admin"}:
+        raise HTTPException(status_code=403, detail="Only workspace Owner/Admin may stop experiments")
+    experiment = _experiment_or_404(db, principal.workspace_id, experiment_id)
+    experiment.status = "stopped"
+    db.add(
+        AuditLog(
+            id=str(uuid.uuid4()),
+            workspace_id=principal.workspace_id,
+            actor_user_id=principal.user_id,
+            action="experiment.stopped",
+            target_type="experiment_plan",
+            target_id=experiment.id,
+            safe_metadata={"plan_version": experiment.plan_version},
+        )
+    )
+    db.commit()
+    return {"id": experiment.id, "status": experiment.status}
+
+
 @router.post("/power-plan")
 def compute_power_plan(
     payload: PowerPlanRequest,
@@ -186,14 +317,7 @@ def assign_subject(
     """Deterministic, immutable HMAC-SHA256 demo assignment (separate from exposure)."""
     if principal.role not in {"owner", "admin", "analyst"}:
         raise HTTPException(status_code=403, detail="Insufficient role")
-    experiment = db.scalar(
-        select(ExperimentPlan).where(
-            ExperimentPlan.id == experiment_id,
-            ExperimentPlan.workspace_id == principal.workspace_id,
-        )
-    )
-    if not experiment:
-        raise HTTPException(status_code=404, detail="Experiment not found")
+    experiment = _experiment_or_404(db, principal.workspace_id, experiment_id)
 
     existing = db.scalar(
         select(ExperimentAssignment).where(
@@ -245,14 +369,7 @@ def record_exposure(
         raise HTTPException(status_code=403, detail="Insufficient role")
     if not payload.variant:
         raise HTTPException(status_code=400, detail="variant is required when recording exposure")
-    experiment = db.scalar(
-        select(ExperimentPlan).where(
-            ExperimentPlan.id == experiment_id,
-            ExperimentPlan.workspace_id == principal.workspace_id,
-        )
-    )
-    if not experiment:
-        raise HTTPException(status_code=404, detail="Experiment not found")
+    experiment = _experiment_or_404(db, principal.workspace_id, experiment_id)
 
     exposure = ExperimentExposure(
         id=str(uuid.uuid4()),
@@ -266,7 +383,49 @@ def record_exposure(
     return {"id": exposure.id, "experiment_id": experiment.id, "subject_key": exposure.subject_key, "variant": exposure.variant}
 
 
-def _evaluate_preflight_bundle(db: Session, experiment: ExperimentPlan) -> dict:
+def _compute_preassignment_covariates(
+    db: Session,
+    experiment: ExperimentPlan,
+    assignments: list[ExperimentAssignment],
+    ctrl_name: str,
+    trt_name: str,
+) -> list[dict]:
+    if len(assignments) < 4:
+        return []
+    assignment_map = {a.subject_key: (a.variant, a.assigned_at) for a in assignments}
+    raw_rows = db.scalars(
+        select(RawEvent).where(
+            RawEvent.workspace_id == experiment.workspace_id,
+            RawEvent.product_id == experiment.product_id,
+            RawEvent.environment_id == experiment.environment_id,
+        )
+    ).all()
+    if not raw_rows:
+        return []
+
+    buckets: dict[str, dict[str, list[float]]] = defaultdict(lambda: {"control_values": [], "treatment_values": []})
+    for ev in raw_rows:
+        subject = ev.user_id or ev.anonymous_id
+        if not subject or subject not in assignment_map:
+            continue
+        variant, assigned_at = assignment_map[subject]
+        if ev.occurred_at.replace(tzinfo=UTC) > assigned_at.replace(tzinfo=UTC):
+            continue
+        for key, val in (ev.event_properties or {}).items():
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                arm_key = "control_values" if variant == ctrl_name else "treatment_values" if variant == trt_name else None
+                if arm_key:
+                    buckets[key][arm_key].append(float(val))
+    if not buckets:
+        return []
+    return compute_covariate_balance([{"name": name, **vals} for name, vals in sorted(buckets.items())])
+
+
+def _evaluate_preflight_bundle(
+    db: Session,
+    experiment: ExperimentPlan,
+    explicit_covariates: list[dict] | None = None,
+) -> dict:
     approved_metric = None
     if experiment.primary_metric_contract_id:
         approved_metric = db.scalar(
@@ -305,12 +464,19 @@ def _evaluate_preflight_bundle(db: Session, experiment: ExperimentPlan) -> dict:
         for d, counts in sorted(daily_map.items())
     ]
 
+    cov_results = (
+        explicit_covariates
+        if explicit_covariates is not None
+        else _compute_preassignment_covariates(db, experiment, list(assignments), ctrl_name, trt_name)
+    )
+
     srm_report = run_hawkguard_srm_plus(
         control_assigned=ctrl_assigned,
         treatment_assigned=trt_assigned,
         expected_control_pct=float((experiment.allocation or {}).get(ctrl_name, 50)),
         expected_treatment_pct=float((experiment.allocation or {}).get(trt_name, 50)),
         strata=strata,
+        covariates=cov_results,
     )
 
     exp_anomalies = detect_exposure_anomalies(
@@ -334,6 +500,7 @@ def _evaluate_preflight_bundle(db: Session, experiment: ExperimentPlan) -> dict:
         else "PASS"
     )
     quality_status = "BLOCKED" if blocking_issues else "PASS"
+    covariate_status = "NOT_RUN" if not assignments else "PASS" if srm_report["covariate_balanced"] else "WARNING"
 
     checks = [
         Check(
@@ -359,6 +526,11 @@ def _evaluate_preflight_bundle(db: Session, experiment: ExperimentPlan) -> dict:
             f"Aggregate p={srm_report['aggregate_p_value']}, temporal_drift={srm_report['temporal_drift_detected']}.",
         ),
         Check(
+            "covariate_balance",
+            covariate_status,
+            f"Max baseline SMD={srm_report['max_covariate_smd']} (threshold <= 0.10).",
+        ),
+        Check(
             "data_quality",
             quality_status,
             f"{len(blocking_issues)} high/critical quality issue(s) in environment."
@@ -369,7 +541,21 @@ def _evaluate_preflight_bundle(db: Session, experiment: ExperimentPlan) -> dict:
     aggregated = aggregate_preflight(checks)
     aggregated["srm_detail"] = srm_report
     aggregated["exposure_detail"] = exp_anomalies
+    aggregated["covariates"] = cov_results
     return aggregated
+
+
+@router.post("/{experiment_id}/covariate-check")
+def run_covariate_check(
+    experiment_id: str,
+    payload: CovariateCheckRequest,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
+):
+    """Evaluate pre-experiment baseline covariate SMD balance (P4.3)."""
+    experiment = _experiment_or_404(db, principal.workspace_id, experiment_id)
+    cov_results = compute_covariate_balance([c.model_dump() for c in payload.covariates])
+    return _evaluate_preflight_bundle(db, experiment, explicit_covariates=cov_results)
 
 
 @router.post("/{experiment_id}/preflight")
@@ -378,36 +564,20 @@ def run_preflight(
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_principal),
 ):
-    experiment = db.scalar(
-        select(ExperimentPlan).where(
-            ExperimentPlan.id == experiment_id,
-            ExperimentPlan.workspace_id == principal.workspace_id,
-        )
-    )
-    if not experiment:
-        raise HTTPException(status_code=404, detail="Experiment not found")
+    experiment = _experiment_or_404(db, principal.workspace_id, experiment_id)
     return _evaluate_preflight_bundle(db, experiment)
 
 
-@router.post("/{experiment_id}/analyze")
-def analyze_experiment(
-    experiment_id: str,
-    payload: AnalyzeExperimentRequest,
-    db: Session = Depends(get_db),
-    principal: Principal = Depends(get_principal),
-):
-    """Run fail-closed HawkGuard-SRM++ preflight + HawkGate-ITT statistical evaluation."""
-    if principal.role not in {"owner", "admin", "analyst"}:
-        raise HTTPException(status_code=403, detail="Insufficient role")
-    experiment = db.scalar(
-        select(ExperimentPlan).where(
-            ExperimentPlan.id == experiment_id,
-            ExperimentPlan.workspace_id == principal.workspace_id,
-        )
-    )
-    if not experiment:
-        raise HTTPException(status_code=404, detail="Experiment not found")
-
+def execute_experiment_evaluation(
+    db: Session,
+    experiment: ExperimentPlan,
+    *,
+    control_outcomes: int,
+    treatment_outcomes: int,
+    control_variant_name: str = "control",
+    treatment_variant_name: str = "treatment",
+) -> dict:
+    """Shared fail-closed fixed-horizon evaluation used by API & background worker."""
     preflight = _evaluate_preflight_bundle(db, experiment)
     if preflight["status"] == "BLOCKED":
         raise HTTPException(
@@ -426,18 +596,18 @@ def analyze_experiment(
         select(ExperimentExposure).where(ExperimentExposure.experiment_id == experiment.id)
     ).all()
 
-    ctrl_assigned = sum(1 for a in assignments if a.variant == payload.control_variant_name)
-    trt_assigned = sum(1 for a in assignments if a.variant == payload.treatment_variant_name)
-    ctrl_exposed = len({e.subject_key for e in exposures if e.variant == payload.control_variant_name})
-    trt_exposed = len({e.subject_key for e in exposures if e.variant == payload.treatment_variant_name})
+    ctrl_assigned = sum(1 for a in assignments if a.variant == control_variant_name)
+    trt_assigned = sum(1 for a in assignments if a.variant == treatment_variant_name)
+    ctrl_exposed = len({e.subject_key for e in exposures if e.variant == control_variant_name})
+    trt_exposed = len({e.subject_key for e in exposures if e.variant == treatment_variant_name})
 
     stats_result = analyze_binary_itt_cace(
         control_assigned=ctrl_assigned,
         control_exposed=ctrl_exposed,
-        control_outcomes=payload.control_outcomes,
+        control_outcomes=control_outcomes,
         treatment_assigned=trt_assigned,
         treatment_exposed=trt_exposed,
-        treatment_outcomes=payload.treatment_outcomes,
+        treatment_outcomes=treatment_outcomes,
         dual_exposed_count=preflight["exposure_detail"]["dual_exposed_count"],
         alpha=experiment.alpha or 0.05,
     )
@@ -447,7 +617,7 @@ def analyze_experiment(
 
     run = AnalysisRun(
         id=str(uuid.uuid4()),
-        workspace_id=principal.workspace_id,
+        workspace_id=experiment.workspace_id,
         product_id=experiment.product_id,
         metric_contract_id=experiment.primary_metric_contract_id,
         metric_version=1,
@@ -472,3 +642,68 @@ def analyze_experiment(
         "preflight": preflight,
         "result": stats_result,
     }
+
+
+@router.post("/{experiment_id}/analyze")
+def analyze_experiment(
+    experiment_id: str,
+    payload: AnalyzeExperimentRequest,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
+):
+    """Run fail-closed HawkGuard-SRM++ preflight + HawkGate-ITT statistical evaluation."""
+    if principal.role not in {"owner", "admin", "analyst"}:
+        raise HTTPException(status_code=403, detail="Insufficient role")
+    experiment = _experiment_or_404(db, principal.workspace_id, experiment_id)
+    return execute_experiment_evaluation(
+        db,
+        experiment,
+        control_outcomes=payload.control_outcomes,
+        treatment_outcomes=payload.treatment_outcomes,
+        control_variant_name=payload.control_variant_name,
+        treatment_variant_name=payload.treatment_variant_name,
+    )
+
+
+@router.post("/{experiment_id}/schedule-evaluation", status_code=202)
+def schedule_fixed_horizon_evaluation(
+    experiment_id: str,
+    payload: ScheduleEvaluationRequest,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
+):
+    """Enqueue a fixed-horizon background evaluation job for the worker (P4.4)."""
+    if principal.role not in {"owner", "admin", "analyst"}:
+        raise HTTPException(status_code=403, detail="Insufficient role")
+    experiment = _experiment_or_404(db, principal.workspace_id, experiment_id)
+    run_at = datetime.now(UTC) + timedelta(hours=payload.horizon_hours)
+    job = Job(
+        id=str(uuid.uuid4()),
+        workspace_id=principal.workspace_id,
+        product_id=experiment.product_id,
+        environment_id=experiment.environment_id,
+        job_type="experiments.evaluate_fixed_horizon",
+        payload={
+            "experiment_id": experiment.id,
+            "control_outcomes": payload.control_outcomes,
+            "treatment_outcomes": payload.treatment_outcomes,
+            "control_variant_name": payload.control_variant_name,
+            "treatment_variant_name": payload.treatment_variant_name,
+        },
+        status="pending",
+        available_at=run_at,
+    )
+    db.add(job)
+    db.add(
+        AuditLog(
+            id=str(uuid.uuid4()),
+            workspace_id=principal.workspace_id,
+            actor_user_id=principal.user_id,
+            action="experiment.evaluation_scheduled",
+            target_type="job",
+            target_id=job.id,
+            safe_metadata={"experiment_id": experiment.id, "horizon_hours": payload.horizon_hours},
+        )
+    )
+    db.commit()
+    return {"job_id": job.id, "status": job.status, "available_at": run_at.isoformat()}

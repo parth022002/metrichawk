@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from metrichawk.core.observability import emit_observability_check, get_observability_status
 from metrichawk.db.models import AuditLog, Environment, Job, Product
 from metrichawk.db.session import get_db
-from metrichawk.governance.auth import Principal, get_principal
+from metrichawk.governance.auth import Principal, get_principal, require_privileged_mfa
 from metrichawk.governance.exports import build_scoped_csv
 
 router = APIRouter(prefix="/api/v1/governance", tags=["governance"])
@@ -21,6 +21,13 @@ class ErasureRequest(BaseModel):
     environment_id: str
     subject_key: str = Field(min_length=2, max_length=160)
     reason_code: str = Field(pattern=r"^(DPDP_ERASURE_REQUEST|CONSENT_WITHDRAWN|INTERNAL_QA_PURGE)$")
+
+
+class ReErasureReplayRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    product_id: str
+    environment_id: str
+    restore_label: str = Field(min_length=2, max_length=120)
 
 
 class ScopedExportRequest(BaseModel):
@@ -71,6 +78,7 @@ def request_subject_erasure(
     """Queue a durable background erasure job across raw events and quality diagnostics."""
     if principal.role not in {"owner", "admin"}:
         raise HTTPException(status_code=403, detail="Only Owner/Admin may submit erasure jobs")
+    require_privileged_mfa(principal)
     product = db.scalar(
         select(Product).where(Product.id == payload.product_id, Product.workspace_id == principal.workspace_id)
     )
@@ -152,6 +160,7 @@ def verify_observability(
     """Owner/Admin diagnostic endpoint emitting a PII-free verification event to Sentry."""
     if principal.role not in {"owner", "admin"}:
         raise HTTPException(status_code=403, detail="Only Owner/Admin may trigger observability checks")
+    require_privileged_mfa(principal)
     event_id = emit_observability_check(actor_role=principal.role)
     db.add(
         AuditLog(
@@ -166,3 +175,51 @@ def verify_observability(
     )
     db.commit()
     return {**get_observability_status(), "verification_event_id": event_id}
+
+
+@router.post("/re-erasure-replay", status_code=202)
+def queue_re_erasure_replay(
+    payload: ReErasureReplayRequest,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_principal),
+):
+    """Queue post-restore re-erasure replay so erased subjects never reappear after DB recovery (P5.1)."""
+    if principal.role not in {"owner", "admin"}:
+        raise HTTPException(status_code=403, detail="Only Owner/Admin may trigger re-erasure replay")
+    require_privileged_mfa(principal)
+    product = db.scalar(
+        select(Product).where(Product.id == payload.product_id, Product.workspace_id == principal.workspace_id)
+    )
+    environment = db.scalar(
+        select(Environment).where(
+            Environment.id == payload.environment_id,
+            Environment.product_id == payload.product_id,
+            Environment.workspace_id == principal.workspace_id,
+        )
+    )
+    if not product or not environment:
+        raise HTTPException(status_code=404, detail="Product/environment scope not found")
+
+    job = Job(
+        id=str(uuid.uuid4()),
+        workspace_id=principal.workspace_id,
+        product_id=payload.product_id,
+        environment_id=payload.environment_id,
+        job_type="governance.replay_erasures",
+        payload={"restore_label": payload.restore_label},
+        status="pending",
+    )
+    db.add(job)
+    db.add(
+        AuditLog(
+            id=str(uuid.uuid4()),
+            workspace_id=principal.workspace_id,
+            actor_user_id=principal.user_id,
+            action="privacy.re_erasure_replay_queued",
+            target_type="job",
+            target_id=job.id,
+            safe_metadata={"restore_label": payload.restore_label, "environment_id": payload.environment_id},
+        )
+    )
+    db.commit()
+    return {"job_id": job.id, "status": job.status, "restore_label": payload.restore_label}

@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     experiment_assignment_salt: str = Field(default="local-dev-assignment-salt-change-me", repr=False)
     late_grace_hours: int = 24
     demo_auth_enabled: bool = False
+    require_mfa_for_privileged: bool = False
     demo_workspace_id: str = "11111111-1111-4111-8111-111111111111"
     demo_user_id: str = "local-developer"
     oidc_issuer: str | None = None

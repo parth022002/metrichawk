@@ -673,8 +673,37 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         plan_version: exp.plan_version,
         primary_metric: exp.primary_metric_name,
       });
+      const envObj = activeProduct.environments.find((e) => e.kind === environment) ?? activeProduct.environments[0];
+      void syncWithBackend<{ id: string }>(
+        `/api/v1/experiments?product_id=${encodeURIComponent(activeProduct.id)}&environment_id=${encodeURIComponent(envObj.id)}`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            name: exp.name,
+            hypothesis: exp.hypothesis,
+            eligibility: exp.eligibility,
+            exclusions: exp.exclusions,
+            randomization_unit: exp.randomization_unit,
+            variants: { [exp.variants[0].key]: exp.variants[0].name, [exp.variants[1].key]: exp.variants[1].name },
+            primary_metric_contract_id: null,
+            guardrail_metric_ids: exp.guardrail_metric_ids,
+            mde: exp.mde_absolute_pp > 0 ? exp.mde_absolute_pp / 100 : null,
+            target_power: exp.target_power,
+            alpha: exp.alpha,
+            allocation: {
+              [exp.variants[0].key]: exp.variants[0].allocationPct,
+              [exp.variants[1].key]: exp.variants[1].allocationPct,
+            },
+            stop_rule: exp.stop_rule,
+            outcome_window: `${exp.horizon_days} days`,
+          }),
+        }
+      ).then((created) => {
+        if (!created) return;
+        setExperiments((prev) => prev.map((item) => (item.id === exp.id ? { ...item, id: created.id } : item)));
+      });
     },
-    [appendAudit, role]
+    [activeProduct, appendAudit, environment, role, syncWithBackend]
   );
 
   const saveDecisionRecord = useCallback(
@@ -713,9 +742,24 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         decision: input.decision,
         analysis_run_id: exp.analysis_run_id,
       });
+      void syncWithBackend<{ id: string }>("/api/v1/decisions", {
+        method: "POST",
+        body: JSON.stringify({
+          experiment_id: exp.id,
+          decision: input.decision,
+          rationale: input.rationale,
+          caveats: input.caveats,
+          owner_user_id: input.owner_user_id,
+          follow_up_at: input.follow_up_at || null,
+          analysis_run_id: exp.analysis_run_id,
+        }),
+      }).then((created) => {
+        if (!created) return;
+        setDecisions((prev) => prev.map((d) => (d.id === rec.id ? { ...d, id: created.id } : d)));
+      });
       return rec;
     },
-    [appendAudit, experiments, role]
+    [appendAudit, experiments, role, syncWithBackend]
   );
 
   const recordExport = useCallback(
@@ -734,8 +778,20 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       };
       setExportHistory((prev) => [expRec, ...prev]);
       appendAudit("export.created", "export", expRec.id, { report_name: reportName, format, row_count: rowCount });
+      if (format === "CSV") {
+        void syncWithBackend("/api/v1/governance/export", {
+          method: "POST",
+          body: JSON.stringify({
+            report_name: reportName,
+            environment,
+            headers: ["Report", "RowCount"],
+            rows: [[reportName, rowCount]],
+            metric_versions: metricVersions,
+          }),
+        });
+      }
     },
-    [appendAudit, dateRange, environment, role, timezone]
+    [appendAudit, dateRange, environment, role, syncWithBackend, timezone]
   );
 
   const requestRetentionErasure = useCallback(
@@ -754,8 +810,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       };
       setRetentionJobs((prev) => [job, ...prev]);
       appendAudit("privacy.erasure_requested", "retention_job", job.id, { data_class: dataClass, reason_code: reasonCode });
+      const envObj = activeProduct.environments.find((e) => e.kind === environment) ?? activeProduct.environments[0];
+      const safeReason =
+        reasonCode === "CONSENT_WITHDRAWN" || reasonCode === "INTERNAL_QA_PURGE"
+          ? reasonCode
+          : "DPDP_ERASURE_REQUEST";
+      void syncWithBackend<{ job_id: string }>("/api/v1/governance/erasure", {
+        method: "POST",
+        body: JSON.stringify({
+          product_id: activeProduct.id,
+          environment_id: envObj.id,
+          subject_key: scope,
+          reason_code: safeReason,
+        }),
+      });
     },
-    [appendAudit, role]
+    [activeProduct, appendAudit, environment, role, syncWithBackend]
   );
 
   const addProduct = useCallback(

@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from metrichawk.api.ai import router as ai_router
 from metrichawk.api.analytics import router as analytics_router
@@ -69,7 +70,14 @@ app.add_middleware(
 @app.middleware("http")
 async def security_and_request_id_middleware(request: Request, call_next):
     request_id = request.headers.get("X-Request-Id") or str(uuid.uuid4())
-    response = await call_next(request)
+    if request.url.path.startswith("/api/v1/ingest"):
+        content_length = request.headers.get("content-length")
+        if content_length and content_length.isdigit() and int(content_length) > get_settings().max_ingest_body_bytes:
+            response = JSONResponse({"detail": {"code": "PAYLOAD_TOO_LARGE"}}, status_code=413)
+        else:
+            response = await call_next(request)
+    else:
+        response = await call_next(request)
     response.headers["X-Request-Id"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
