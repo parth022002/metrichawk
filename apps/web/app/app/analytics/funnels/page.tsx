@@ -74,6 +74,7 @@ export default function FunnelBuilderPage() {
     <WorkspaceShell>
       <PageHeader
         title="Funnel Builder"
+        engineTag="Ordered Sequence"
         description="Inspect step-to-step conversion, drop-off counts, and time-to-convert using approved event schemas only."
         action={<StatusPill label={`Run hash: fnl_${sequenceMode}_${conversionWindow}`} tone="info" />}
       />

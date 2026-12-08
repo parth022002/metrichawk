@@ -21,7 +21,8 @@ export default function ExperimentPreflightPage() {
   return (
     <WorkspaceShell>
       <PageHeader
-        title="Experiment Preflight Gate (HawkGuard-SRM++)"
+        title="Experiment Preflight Gate"
+        engineTag="HawkGuard-SRM++"
         description="Fail-closed integrity verification across schema contracts, immutable assignment, exposure contamination, stratified temporal SRM, and covariate balance."
         action={
           <div className="flex items-center gap-2">

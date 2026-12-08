@@ -2,7 +2,7 @@
 
 MetricHawk differentiates from broad analytics suites (Amplitude, Mixpanel, PostHog) not by mimicking generic charts, but by making **measurement provenance, statistical integrity, and decision accountability** deterministic and inspectable.
 
-Below are **5 custom, proprietary MetricHawk algorithms and advanced workflows** designed specifically for this codebase, respecting every PDRD & Security boundary (zero opaque composite scores, zero false zero-filling, strict assignment/exposure separation, and zero AI numeric fabrication).
+Below are **7 custom, proprietary MetricHawk algorithms and advanced workflows** designed specifically for this codebase, respecting every PDRD & Security boundary (zero opaque composite scores, zero false zero-filling, strict assignment/exposure separation, and zero AI numeric fabrication).
 
 ---
 
@@ -103,3 +103,28 @@ LLMs routinely hallucinate numbers, invert denominators, round up to declare a "
    - Reconciles every token against the exact & rounded values in `EvidenceEnvelope` within declared display precision ($\pm 0.05$ for 1-decimal percentages). Unmatched numbers trigger `HALLUCINATED_NUMBER_BLOCKED`.
    - Scans for **Prohibited Causal / Winner Language** (`"statistically significant winner"`, `"ship immediately"`, `"caused"`, `"proven lift"`) whenever `preflight_status !== "PASS"` or `conclusion ∈ {"inconclusive", "underpowered", "invalid"}`.
    - Emits a structured **Claim Graph** where every surviving statement carries a clickable provenance badge `[run_id · v3 · Valid]` and requires explicit human check-off before saving to a `DecisionRecord`.
+
+---
+
+## 6. `HawkVariance-CUPED` — Safety-Gated Pre-Exposure Variance Reduction Engine
+
+### Problem Solved
+Standard CUPED implementations cut variance (`30–50%`) when pre-experiment data is predictive, **but** naive tools adjust outcomes even when pre-assignment covariates failed balance (`|SMD| > 0.10`) or drifted structurally—masking randomization bugs behind artificially narrow confidence intervals.
+
+### Proprietary Mechanism
+`HawkVariance-CUPED` (`metrichawk.experiments.statistics.run_hawkvariance_cuped`) couples pooled regression variance reduction directly to `HawkGuard` integrity checks:
+1. **Optimal Pooled Coefficient:** Computes $\theta^* = \frac{\widehat{\text{Cov}}(Y_{\text{post}}, X_{\text{pre}})}{\widehat{\text{Var}}(X_{\text{pre}})}$ over immutable pre-assignment covariates and transforms outcomes $\tilde{Y}_i = Y_i - \theta^* (X_i - \bar{X}_{\text{pooled}})$.
+2. **Fail-Closed Safety Gates:** Automatically suppresses CUPED (`status = "SUPPRESSED_COVARIATE_IMBALANCE"` or `"NO_VARIANCE_SIGNAL"`) and falls back to unadjusted Welch ITT whenever $|\text{SMD}| > 0.10$, Pearson $|\rho_{XY}| < 0.05$, or arm size $< 10$.
+3. **Effective Sample Multiplier:** Reports exact variance reduction $\text{VR} = 1 - \frac{\text{Var}(\tilde{Y})}{\text{Var}(Y)}$ and speed gain $1 / (1 - \text{VR})$ via `POST /api/v1/experiments/cuped`.
+
+---
+
+## 7. `HawkDrift-PSI` — Schema-Normalized Enum & Bucket Distribution Drift Sentinel
+
+### Problem Solved
+Even when 100% of telemetry payloads pass JSON Schema validation (`VALID`), upstream client/server changes frequently skew property distributions (e.g., `model_tier` or `duration_bucket` shifting abruptly after a deployment).
+
+### Proprietary Mechanism
+`HawkDrift-PSI` (`metrichawk.quality.hawkdrift.compute_hawkdrift_psi`) profiles categorical and discrete-bucket properties while preserving zero-PII isolation (`FORBIDDEN_PROPERTY_NAMES` enforcement):
+1. **Laplace-Smoothed Divergence:** Normalizes baseline $P$ and current $Q$ distributions with floor $\epsilon = 10^{-4}$ and computes Population Stability Index ($\text{PSI} = \sum_b (q_b - p_b)\ln(q_b/p_b)$) alongside symmetric Jensen-Shannon Divergence in bits ($\text{JSD}(P \parallel Q) \in [0, 1]$).
+2. **Deterministic Gate Propagation:** Classifies shifts into `STABLE` ($\text{PSI} < 0.10$), `MODERATE_SHIFT` ($0.10 \le \text{PSI} < 0.25$), and `SIGNIFICANT_DRIFT` ($\text{PSI} \ge 0.25$, emitting `MARK_PROVISIONAL` to `HawkTrace` lineage) via `POST /api/v1/instrumentation/property-drift`.

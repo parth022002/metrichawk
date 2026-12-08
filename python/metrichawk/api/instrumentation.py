@@ -18,6 +18,7 @@ from metrichawk.db.models import (
 from metrichawk.db.session import get_db
 from metrichawk.events.schemas import FORBIDDEN_PROPERTY_NAMES
 from metrichawk.governance.auth import Principal, get_principal
+from metrichawk.quality.hawkdrift import compute_hawkdrift_psi
 from metrichawk.quality.hawktrace import compute_schema_diff, evaluate_blast_radius
 
 router = APIRouter(prefix="/api/v1/instrumentation", tags=["instrumentation"])
@@ -376,3 +377,32 @@ def get_event_blast_radius(
         experiment_dependencies=exp_deps,
     )
     return report.__dict__
+
+
+class PropertyDriftRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    event_name: str = Field(pattern=r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$", max_length=120)
+    property_name: str = Field(min_length=1, max_length=80)
+    baseline_counts: dict[str, int]
+    observed_counts: dict[str, int]
+    min_baseline_events: int = Field(default=50, ge=1, le=100000)
+
+
+@router.post("/property-drift")
+def analyze_property_drift(
+    payload: PropertyDriftRequest,
+    principal: Principal = Depends(get_principal),
+):
+    """Run HawkDrift-PSI semantic distribution shift analysis over non-PII enum/bucket properties."""
+    if principal.role not in {"owner", "admin", "analyst"}:
+        raise HTTPException(status_code=403, detail="Insufficient role")
+    try:
+        return compute_hawkdrift_psi(
+            event_name=payload.event_name,
+            property_name=payload.property_name,
+            baseline_counts=payload.baseline_counts,
+            observed_counts=payload.observed_counts,
+            min_baseline_events=payload.min_baseline_events,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

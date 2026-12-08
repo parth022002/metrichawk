@@ -31,6 +31,7 @@ from metrichawk.experiments.statistics import (
     compute_covariate_balance,
     plan_sample_size_with_dilution,
     run_hawkguard_srm_plus,
+    run_hawkvariance_cuped,
 )
 from metrichawk.governance.auth import Principal, get_principal
 
@@ -92,6 +93,15 @@ class AnalyzeExperimentRequest(BaseModel):
 
 class ScheduleEvaluationRequest(AnalyzeExperimentRequest):
     horizon_hours: int = Field(default=0, ge=0, le=2160)
+
+
+class CupedAnalysisRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    control_post: list[float] = Field(min_length=10, max_length=25000)
+    treatment_post: list[float] = Field(min_length=10, max_length=25000)
+    control_pre: list[float] = Field(min_length=10, max_length=25000)
+    treatment_pre: list[float] = Field(min_length=10, max_length=25000)
+    alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
 
 
 def _experiment_or_404(db: Session, workspace_id: str, experiment_id: str) -> ExperimentPlan:
@@ -707,3 +717,23 @@ def schedule_fixed_horizon_evaluation(
     )
     db.commit()
     return {"job_id": job.id, "status": job.status, "available_at": run_at.isoformat()}
+
+
+@router.post("/cuped")
+def evaluate_hawkvariance_cuped(
+    payload: CupedAnalysisRequest,
+    principal: Principal = Depends(get_principal),
+):
+    """Run safety-gated HawkVariance-CUPED variance reduction on paired pre/post arrays."""
+    if principal.role not in {"owner", "admin", "analyst"}:
+        raise HTTPException(status_code=403, detail="Insufficient role")
+    try:
+        return run_hawkvariance_cuped(
+            control_post=payload.control_post,
+            treatment_post=payload.treatment_post,
+            control_pre=payload.control_pre,
+            treatment_pre=payload.treatment_pre,
+            alpha=payload.alpha,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

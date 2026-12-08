@@ -52,6 +52,14 @@ const FAILURE_MODES = [
       "Operates strictly read-only over verified aggregates, reconciles every figure to result IDs, and requires human sign-off.",
     href: "/decisions",
   },
+  {
+    failure: "Silent enum & bucket drift",
+    engine: "HawkDrift-PSI",
+    typical: "Schema-valid events silently shift category shares (e.g., model_tier or duration_bucket) without raising alerts.",
+    control:
+      "Computes Laplace-smoothed PSI and Jensen-Shannon divergence over discrete enums to flag semantic drift before KPIs skew.",
+    href: "/app/events/quality",
+  },
 ];
 
 export default function LandingPage() {
@@ -185,13 +193,13 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Five Deterministic Engines - Balanced 2 + 3 Bento */}
+      {/* Seven Deterministic Engines - Balanced 2 + 3 + 2 Bento */}
       <section className="border-y border-[#E4E7EC] bg-white">
         <div className="mx-auto max-w-[1280px] px-5 py-16 md:px-8 lg:py-20">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
               <h2 className="font-display text-[28px] font-bold leading-tight tracking-[-0.025em] text-[#061125] sm:text-[34px]">
-                Five deterministic engines built for measurement integrity
+                Seven deterministic engines built for measurement integrity
               </h2>
               <p className="mt-3 text-base leading-7 text-[#475467]">
                 Every engine executes reproducibly over inspectable schemas, contracts, and pinned SciPy/Statsmodels runs.
@@ -381,30 +389,110 @@ export default function LandingPage() {
 
             {/* Engine 5 */}
             <Link
-              href="/decisions"
+              href="/app/experiments/results"
               className="surface-card-interactive flex flex-col justify-between p-6 md:col-span-6 lg:col-span-2"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#4740D9]">
-                    HawkVerify-AI
+                  <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#0753BE]">
+                    HawkVariance-CUPED
                   </span>
-                  <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#392AA2]">
-                    Read-Only
+                  <span className="rounded bg-[#ECFDF3] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#15803D]">
+                    Safety-Gated
                   </span>
                 </div>
                 <h3 className="mt-3 font-display text-base font-bold text-[#061125]">
-                  Deterministic Claim Reconciler
+                  Pre-Exposure Variance Reduction
                 </h3>
                 <p className="mt-2 text-xs leading-6 text-[#475467]">
-                  Verifies every numeric claim in executive summaries against exact analysis run IDs, blocks unsupported
-                  causal language, and preserves human sign-off ledgers.
+                  Applies optimal theta* covariate adjustment to tighten experiment CIs while failing closed whenever pre-assignment |SMD| exceeds 0.10.
                 </p>
                 <div className="mt-4 flex items-center justify-between rounded-lg border border-[#E4E7EC] bg-[#F7F9FC] px-3 py-2 font-mono text-[10px]">
-                  <span className="text-[#475467]">Reconciled to run_9f41e</span>
-                  <span className="font-bold text-[#15803D]">100% PASS</span>
+                  <span className="text-[#475467]">Sample multiplier (r=0.68)</span>
+                  <span className="font-bold text-[#0753BE]">1.86×</span>
                 </div>
               </div>
+              <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0753BE]">
+                Open CUPED diagnostics <ArrowRight size={13} aria-hidden="true" />
+              </span>
+            </Link>
+
+            {/* Engine 6 - Wide */}
+            <Link
+              href="/app/events/quality"
+              className="surface-card-interactive flex flex-col justify-between p-6 md:col-span-3"
+            >
+              <div className="grid gap-5 sm:grid-cols-[1.2fr_0.95fr] sm:items-center">
+                <div>
+                  <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#0753BE]">
+                    HawkDrift-PSI
+                  </span>
+                  <h3 className="mt-2 font-display text-lg font-bold text-[#061125]">
+                    Semantic Property Distribution Sentinel
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-[#475467]">
+                    Tracks Laplace-smoothed Population Stability Index and Jensen-Shannon divergence across enum and
+                    bucket properties to surface silent shifts inside schema-valid events.
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3 text-[10px] font-mono">
+                  <div className="flex items-center justify-between text-[#475467]">
+                    <span>model_tier PSI</span>
+                    <span className="font-bold text-[#B42318]">0.892 DRIFT</span>
+                  </div>
+                  <div className="mt-2.5 space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="w-12 text-[#667085]">Base</span>
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#E4E7EC]">
+                        <div className="h-full w-[72%] bg-[#94A3B8]" />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-12 text-[#061125]">Curr</span>
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#E4E7EC]">
+                        <div className="h-full w-[19%] bg-[#0269D7]" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0753BE]">
+                Inspect distribution drift <ArrowRight size={13} aria-hidden="true" />
+              </span>
+            </Link>
+
+            {/* Engine 7 - Wide */}
+            <Link
+              href="/decisions"
+              className="surface-card-interactive flex flex-col justify-between p-6 md:col-span-3"
+            >
+              <div className="grid gap-5 sm:grid-cols-[1.2fr_0.95fr] sm:items-center">
+                <div>
+                  <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#4740D9]">
+                    HawkVerify-AI
+                  </span>
+                  <h3 className="mt-2 font-display text-lg font-bold text-[#061125]">
+                    Deterministic Claim Reconciler
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-[#475467]">
+                    Verifies every numeric token in executive narratives against exact analysis run IDs, blocks
+                    unsupported winner language, and records human sign-off ledgers.
+                  </p>
+                </div>
+
+                <div className="space-y-2 rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3 font-mono text-[10px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#475467]">Reconciled run_9f41e</span>
+                    <span className="font-bold text-[#15803D]">100% PASS</span>
+                  </div>
+                  <div className="rounded border border-indigo-200 bg-indigo-50 px-2 py-1 text-[#392AA2]">
+                    4/4 citations verified · Human verdict required
+                  </div>
+                </div>
+              </div>
+
               <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0753BE]">
                 Inspect decision ledger <ArrowRight size={13} aria-hidden="true" />
               </span>

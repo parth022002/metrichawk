@@ -106,6 +106,7 @@ export default function ExperimentsPlanPage() {
     <WorkspaceShell>
       <PageHeader
         title="Experiment Plans & Power Planner"
+        engineTag="HawkGate-VIF"
         description="Pre-register falsifiable hypotheses against approved metric contracts. Size experiments for pre-exposure dilution before launch."
         action={
           <button

@@ -7,23 +7,30 @@ import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { PageHeader } from "@/components/page-header";
 import { PreflightStatusBadge, StatusPill } from "@/components/ui/status-badge";
 import { useWorkspace } from "@/components/workspace-context";
-import { computeHawkGateITT, runHawkGuardSRMPlus } from "@/lib/algorithms/engines";
+import { computeHawkGateITT, computeHawkVarianceCUPED, runHawkGuardSRMPlus } from "@/lib/algorithms/engines";
 
 export default function ExperimentResultsPage() {
   const { experiments } = useWorkspace();
   const [selectedExpId, setSelectedExpId] = useState<string>(experiments[0]?.id ?? "");
+  const [cupedRho, setCupedRho] = useState<number>(0.68);
+  const [cupedSmd, setCupedSmd] = useState<number>(0.02);
 
   const experiment = experiments.find((e) => e.id === selectedExpId) ?? experiments[0];
   const srm = useMemo(() => (experiment ? runHawkGuardSRMPlus(experiment) : null), [experiment]);
   const itt = useMemo(() => (experiment ? computeHawkGateITT(experiment) : null), [experiment]);
+  const cuped = useMemo(
+    () => (itt ? computeHawkVarianceCUPED(itt, cupedRho, cupedSmd) : null),
+    [itt, cupedRho, cupedSmd]
+  );
 
   const isBlocked = srm?.overallPreflight === "BLOCKED";
 
   return (
     <WorkspaceShell>
       <PageHeader
-        title="Experiment Results & HawkGate-ITT"
-        description="Fixed-horizon frequentist outcome with 95% confidence intervals, pre-exposure dilution diagnostics, CACE comparison, and guardrail checks."
+        title="Experiment Results & Causal Diagnostics"
+        engineTag="HawkGate-ITT + HawkVariance-CUPED"
+        description="Fixed-horizon frequentist outcome with 95% confidence intervals, pre-exposure dilution diagnostics, CACE comparison, and safety-gated CUPED variance reduction."
         action={
           <div className="flex items-center gap-2">
             <select
@@ -192,6 +199,94 @@ export default function ExperimentResultsPage() {
               </dl>
             </section>
           </div>
+
+          {/* HawkVariance-CUPED Safety-Gated Variance Reduction */}
+          {cuped && (
+            <section className="surface-card p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E4E7EC] pb-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-bold text-[#061125]">
+                      HawkVariance-CUPED — Pre-Exposure Variance Reduction &amp; Safety Gate
+                    </h2>
+                    <StatusPill
+                      label={isBlocked ? "Suppressed (Preflight Blocked)" : cuped.status.replaceAll("_", " ")}
+                      tone={isBlocked || !cuped.cupedApplied ? "warning" : "success"}
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-[#667085]">
+                    Adjusts post-assignment variance strictly via pre-exposure covariates (theta* = Cov(Y,X)/Var(X)). Fails closed when covariate |SMD| &gt; 0.10 or correlation |rho| &lt; 0.05.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4 text-xs">
+                  <label className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] text-[#475467]">Pre/Post |rho|: {cupedRho.toFixed(2)}</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={0.85}
+                      step={0.05}
+                      value={cupedRho}
+                      onChange={(e) => setCupedRho(Number(e.target.value))}
+                      className="h-1.5 w-24 accent-[#0269D7]"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] text-[#475467]">Covariate |SMD|: {cupedSmd.toFixed(2)}</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={0.18}
+                      step={0.02}
+                      value={cupedSmd}
+                      onChange={(e) => setCupedSmd(Number(e.target.value))}
+                      className="h-1.5 w-24 accent-[#4740D9]"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3.5">
+                  <p className="text-[11px] font-semibold text-[#667085]">Variance reduction</p>
+                  <p className="mt-1 font-mono text-xl font-bold text-[#0753BE] tabular-nums">
+                    {isBlocked ? "0.0%" : `${cuped.varianceReductionPct}%`}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#667085]">SE: {cuped.unadjustedSePp} → {isBlocked ? cuped.unadjustedSePp : cuped.cupedSePp} pp</p>
+                </div>
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3.5">
+                  <p className="text-[11px] font-semibold text-[#667085]">Effective N multiplier</p>
+                  <p className="mt-1 font-mono text-xl font-bold text-[#061125] tabular-nums">
+                    {isBlocked ? "1.00×" : `${cuped.effectiveSampleMultiplier}×`}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#667085]">Equivalent sample-size speed gain</p>
+                </div>
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3.5">
+                  <p className="text-[11px] font-semibold text-[#667085]">Unadjusted 95% CI</p>
+                  <p className="mt-1 font-mono text-sm font-bold text-[#061125] tabular-nums">
+                    [{cuped.unadjustedCi95LowPp}, {cuped.unadjustedCi95HighPp}] pp
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#667085]">p = {itt.ittPValue}</p>
+                </div>
+                <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3.5">
+                  <p className="text-[11px] font-semibold text-[#667085]">CUPED-Adjusted 95% CI</p>
+                  <p className="mt-1 font-mono text-sm font-bold text-[#4740D9] tabular-nums">
+                    {isBlocked
+                      ? "Quarantined"
+                      : `[${cuped.cupedCi95LowPp}, ${cuped.cupedCi95HighPp}] pp`}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#667085]">
+                    {isBlocked
+                      ? "Blocked by SRM++"
+                      : cuped.cupedPValue < 0.0001
+                      ? "p < 0.0001"
+                      : `p = ${cuped.cupedPValue}`}
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* Variant Funnel & Guardrails */}
           <section className="surface-card overflow-hidden">

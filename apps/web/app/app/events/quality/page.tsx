@@ -7,8 +7,38 @@ import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { PageHeader } from "@/components/page-header";
 import { EventStatusBadge, StatusPill } from "@/components/ui/status-badge";
 import { useWorkspace } from "@/components/workspace-context";
-import { runHawkTraceBlastRadius } from "@/lib/algorithms/engines";
+import { computeHawkDriftPSI, runHawkTraceBlastRadius } from "@/lib/algorithms/engines";
 import type { AlertSeverity, EventQualityStatus, QualityDiagnosticRow } from "@/lib/types";
+
+const DRIFT_PROFILES: Array<{
+  id: string;
+  eventName: string;
+  propertyName: string;
+  baseline: Record<string, number>;
+  observed: Record<string, number>;
+}> = [
+  {
+    id: "model_tier",
+    eventName: "first_analysis_completed",
+    propertyName: "model_tier",
+    baseline: { standard: 720, pro: 230, enterprise: 50 },
+    observed: { standard: 190, pro: 765, enterprise: 45 },
+  },
+  {
+    id: "duration_bucket",
+    eventName: "analysis_results_viewed",
+    propertyName: "duration_bucket",
+    baseline: { under_10s: 340, "10_30s": 410, "30_60s": 180, over_60s: 70 },
+    observed: { under_10s: 328, "10_30s": 405, "30_60s": 192, over_60s: 75 },
+  },
+  {
+    id: "platform",
+    eventName: "signup_completed",
+    propertyName: "platform",
+    baseline: { web: 640, mobile_web: 290, api: 70 },
+    observed: { web: 470, mobile_web: 460, api: 70 },
+  },
+];
 
 export default function EventQualityCentrePage() {
   const {
@@ -25,6 +55,12 @@ export default function EventQualityCentrePage() {
   const [statusFilter, setStatusFilter] = useState<EventQualityStatus | "ALL">("ALL");
   const [severityFilter, setSeverityFilter] = useState<AlertSeverity | "ALL">("ALL");
   const [selectedIssue, setSelectedIssue] = useState<QualityDiagnosticRow | null>(null);
+  const [selectedDriftId, setSelectedDriftId] = useState<string>(DRIFT_PROFILES[0].id);
+
+  const activeDrift = useMemo(() => {
+    const profile = DRIFT_PROFILES.find((p) => p.id === selectedDriftId) ?? DRIFT_PROFILES[0];
+    return computeHawkDriftPSI(profile.eventName, profile.propertyName, profile.baseline, profile.observed);
+  }, [selectedDriftId]);
 
   const filtered = useMemo(() => {
     return qualityIssues.filter((q) => {
@@ -64,7 +100,8 @@ export default function EventQualityCentrePage() {
     <WorkspaceShell>
       <PageHeader
         title="Event Quality Centre"
-        description="Inspect component schema compliance, PII quarantines, duplicates, late arrivals, and HawkTrace downstream blast radius."
+        engineTag="HawkTrace + HawkDrift-PSI"
+        description="Inspect component schema compliance, semantic property distribution drift, PII quarantines, duplicates, late arrivals, and HawkTrace downstream blast radius."
         action={
           <Link
             href="/app/integrations"
@@ -419,6 +456,95 @@ export default function EventQualityCentrePage() {
           </aside>
         )}
       </div>
+
+      {/* HawkDrift-PSI Semantic Distribution Sentinel */}
+      {!isEmptyMode && (
+        <section className="surface-card mt-6 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E4E7EC] pb-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold text-[#061125]">
+                  HawkDrift-PSI — Semantic Enum &amp; Bucket Distribution Sentinel
+                </h2>
+                <StatusPill
+                  label={`${activeDrift.status.replaceAll("_", " ")} · PSI ${activeDrift.psi}`}
+                  tone={
+                    activeDrift.status === "SIGNIFICANT_DRIFT"
+                      ? "danger"
+                      : activeDrift.status === "MODERATE_SHIFT"
+                      ? "warning"
+                      : "success"
+                  }
+                />
+                <StatusPill label={`JSD ${activeDrift.jsDivergenceBits} bits`} tone="info" />
+              </div>
+              <p className="mt-1 text-xs text-[#667085]">
+                Detects categorical shifts inside 100% schema-valid traffic without touching free-text or PII. Action:{" "}
+                <span className="font-mono font-semibold text-[#061125]">{activeDrift.recommendedGateAction}</span>
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {DRIFT_PROFILES.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setSelectedDriftId(p.id)}
+                  className={`rounded-lg px-3 py-1.5 font-mono text-[11px] font-semibold transition ${
+                    selectedDriftId === p.id
+                      ? "bg-[#0753BE] text-white"
+                      : "border border-[#E4E7EC] bg-[#F7F9FC] text-[#344054] hover:bg-white"
+                  }`}
+                >
+                  {p.eventName}.{p.propertyName}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {activeDrift.categories.map((cat) => (
+              <div key={cat.category} className="rounded-xl border border-[#E4E7EC] bg-[#F7F9FC] p-3.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-[#061125]">{cat.category}</span>
+                  <span
+                    className={`font-mono text-[11px] font-bold tabular-nums ${
+                      Math.abs(cat.deltaPp) >= 15
+                        ? "text-[#B42318]"
+                        : Math.abs(cat.deltaPp) >= 5
+                        ? "text-[#B54708]"
+                        : "text-[#15803D]"
+                    }`}
+                  >
+                    {cat.deltaPp >= 0 ? "+" : ""}
+                    {cat.deltaPp} pp
+                  </span>
+                </div>
+                <div className="mt-2.5 space-y-1.5">
+                  <div>
+                    <div className="flex justify-between text-[10px] text-[#667085]">
+                      <span>Baseline</span>
+                      <span className="font-mono">{cat.baselinePct}%</span>
+                    </div>
+                    <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E4E7EC]">
+                      <div className="h-full rounded-full bg-[#94A3B8]" style={{ width: `${cat.baselinePct}%` }} />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[10px] text-[#061125]">
+                      <span>Current</span>
+                      <span className="font-mono font-semibold">{cat.observedPct}%</span>
+                    </div>
+                    <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E4E7EC]">
+                      <div className="h-full rounded-full bg-[#0269D7]" style={{ width: `${cat.observedPct}%` }} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </WorkspaceShell>
   );
 }

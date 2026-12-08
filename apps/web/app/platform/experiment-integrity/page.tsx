@@ -30,10 +30,10 @@ export default function PlatformExperimentIntegrityPage() {
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF8FF] text-[#0753BE]">
               <FlaskConical size={20} aria-hidden="true" />
             </div>
-            <h2 className="mt-4 font-display text-lg font-bold text-[#061125]">HawkGate-ITT &amp; CACE</h2>
+            <h2 className="mt-4 font-display text-lg font-bold text-[#061125]">HawkGate-ITT &amp; CUPED</h2>
             <p className="mt-2 text-sm leading-6 text-[#475467]">
-              Reports primary Intention-to-Treat effects alongside pre-exposure dilution, dual-variant contamination,
-              VIF sample re-estimation, and Complier Average Causal Effect.
+              Reports primary Intention-to-Treat effects, VIF dilution, Complier CACE, and safety-gated HawkVariance-CUPED
+              pre-exposure variance reduction.
             </p>
           </div>
           <div className="surface-card p-7">

@@ -61,6 +61,7 @@ export default function ProductHealthPage() {
     <WorkspaceShell>
       <PageHeader
         title="Product Health"
+        engineTag="Canonical KPIs"
         description="Governed KPI performance with explicit denominators, freshness timestamps, maturity rules, and non-causal release annotations."
       />
 

@@ -61,7 +61,8 @@ export default function DecisionRecordsPage() {
   return (
     <WorkspaceShell>
       <PageHeader
-        title="Decision Records & HawkVerify-AI"
+        title="Decision Records"
+        engineTag="HawkVerify-AI"
         description="Append-only human decisions tied to exact analysis run IDs, metric versions, caveats, and deterministic AI claim verification."
       />
 

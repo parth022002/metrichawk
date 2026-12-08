@@ -676,3 +676,174 @@ export function buildScopedCsv(
   const dataLines = rows.map((row) => row.map(sanitizeCsvCell).join(","));
   return [...metaLines, headerLine, ...dataLines].join("\n");
 }
+
+/* -------------------------------------------------------------------------- */
+/* 6. HawkVariance-CUPED: Safety-Gated Pre-Exposure Variance Reduction        */
+/* -------------------------------------------------------------------------- */
+
+export interface CupedResult {
+  status: "APPLIED" | "SUPPRESSED_COVARIATE_IMBALANCE" | "NO_VARIANCE_SIGNAL";
+  cupedApplied: boolean;
+  correlationR: number;
+  covariateSmd: number;
+  varianceReductionPct: number;
+  effectiveSampleMultiplier: number;
+  unadjustedSePp: number;
+  cupedSePp: number;
+  unadjustedCi95LowPp: number;
+  unadjustedCi95HighPp: number;
+  cupedCi95LowPp: number;
+  cupedCi95HighPp: number;
+  cupedPValue: number;
+}
+
+export function computeHawkVarianceCUPED(
+  itt: HawkGateITTAnalysis,
+  correlationR: number,
+  covariateSmd = 0.02
+): CupedResult {
+  const halfWidth = Math.max(0.05, (itt.ittCi95HighPp - itt.ittCi95LowPp) / 2);
+  const unadjustedSePp = Number((halfWidth / 1.95996).toFixed(3));
+  const absR = Math.min(0.95, Math.max(0, Math.abs(correlationR)));
+
+  if (Math.abs(covariateSmd) > 0.10) {
+    return {
+      status: "SUPPRESSED_COVARIATE_IMBALANCE",
+      cupedApplied: false,
+      correlationR: Number(absR.toFixed(2)),
+      covariateSmd: Number(Math.abs(covariateSmd).toFixed(3)),
+      varianceReductionPct: 0,
+      effectiveSampleMultiplier: 1,
+      unadjustedSePp,
+      cupedSePp: unadjustedSePp,
+      unadjustedCi95LowPp: itt.ittCi95LowPp,
+      unadjustedCi95HighPp: itt.ittCi95HighPp,
+      cupedCi95LowPp: itt.ittCi95LowPp,
+      cupedCi95HighPp: itt.ittCi95HighPp,
+      cupedPValue: itt.ittPValue,
+    };
+  }
+
+  if (absR < 0.05) {
+    return {
+      status: "NO_VARIANCE_SIGNAL",
+      cupedApplied: false,
+      correlationR: Number(absR.toFixed(2)),
+      covariateSmd: Number(Math.abs(covariateSmd).toFixed(3)),
+      varianceReductionPct: 0,
+      effectiveSampleMultiplier: 1,
+      unadjustedSePp,
+      cupedSePp: unadjustedSePp,
+      unadjustedCi95LowPp: itt.ittCi95LowPp,
+      unadjustedCi95HighPp: itt.ittCi95HighPp,
+      cupedCi95LowPp: itt.ittCi95LowPp,
+      cupedCi95HighPp: itt.ittCi95HighPp,
+      cupedPValue: itt.ittPValue,
+    };
+  }
+
+  const varianceReduction = absR * absR;
+  const seScale = Math.sqrt(1 - varianceReduction);
+  const cupedSePp = Number((unadjustedSePp * seScale).toFixed(3));
+  const cupedHalf = 1.95996 * cupedSePp;
+  const cupedZ = cupedSePp > 0 ? itt.ittAbsoluteLiftPp / cupedSePp : 0;
+
+  return {
+    status: "APPLIED",
+    cupedApplied: true,
+    correlationR: Number(absR.toFixed(2)),
+    covariateSmd: Number(Math.abs(covariateSmd).toFixed(3)),
+    varianceReductionPct: Number((varianceReduction * 100).toFixed(1)),
+    effectiveSampleMultiplier: Number((1 / (1 - varianceReduction)).toFixed(2)),
+    unadjustedSePp,
+    cupedSePp,
+    unadjustedCi95LowPp: itt.ittCi95LowPp,
+    unadjustedCi95HighPp: itt.ittCi95HighPp,
+    cupedCi95LowPp: Number((itt.ittAbsoluteLiftPp - cupedHalf).toFixed(2)),
+    cupedCi95HighPp: Number((itt.ittAbsoluteLiftPp + cupedHalf).toFixed(2)),
+    cupedPValue: Number(twoSidedNormalPValue(cupedZ).toFixed(4)),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 7. HawkDrift-PSI: Categorical Property Distribution Drift Sentinel         */
+/* -------------------------------------------------------------------------- */
+
+export interface DriftCategoryBreakdown {
+  category: string;
+  baselinePct: number;
+  observedPct: number;
+  deltaPp: number;
+  psiContribution: number;
+}
+
+export interface HawkDriftResult {
+  eventName: string;
+  propertyName: string;
+  status: "STABLE" | "MODERATE_SHIFT" | "SIGNIFICANT_DRIFT";
+  recommendedGateAction: "CLEAR" | "WARN_ONLY" | "MARK_PROVISIONAL";
+  psi: number;
+  jsDivergenceBits: number;
+  topDriver: DriftCategoryBreakdown | null;
+  categories: DriftCategoryBreakdown[];
+}
+
+export function computeHawkDriftPSI(
+  eventName: string,
+  propertyName: string,
+  baselineCounts: Record<string, number>,
+  observedCounts: Record<string, number>,
+  epsilon = 1e-4
+): HawkDriftResult {
+  const categories = Array.from(new Set([...Object.keys(baselineCounts), ...Object.keys(observedCounts)])).sort();
+  const baseTotal = Math.max(
+    1,
+    categories.reduce((acc, k) => acc + Math.max(0, baselineCounts[k] ?? 0), 0)
+  );
+  const obsTotal = Math.max(
+    1,
+    categories.reduce((acc, k) => acc + Math.max(0, observedCounts[k] ?? 0), 0)
+  );
+  const denomP = baseTotal + epsilon * categories.length;
+  const denomQ = obsTotal + epsilon * categories.length;
+
+  let psi = 0;
+  let jsd = 0;
+  const breakdown: DriftCategoryBreakdown[] = categories.map((cat) => {
+    const rawP = Math.max(0, baselineCounts[cat] ?? 0);
+    const rawQ = Math.max(0, observedCounts[cat] ?? 0);
+    const p = (rawP + epsilon) / denomP;
+    const q = (rawQ + epsilon) / denomQ;
+    const m = 0.5 * (p + q);
+    const catPsi = (q - p) * Math.log(q / p);
+    psi += catPsi;
+    jsd += 0.5 * (p * Math.log2(p / m) + q * Math.log2(q / m));
+    return {
+      category: cat,
+      baselinePct: Number(((rawP / baseTotal) * 100).toFixed(1)),
+      observedPct: Number(((rawQ / obsTotal) * 100).toFixed(1)),
+      deltaPp: Number((((rawQ / obsTotal) - (rawP / baseTotal)) * 100).toFixed(1)),
+      psiContribution: Number(catPsi.toFixed(4)),
+    };
+  });
+
+  breakdown.sort((a, b) => Math.abs(b.deltaPp) - Math.abs(a.deltaPp));
+  const psiVal = Number(Math.max(0, psi).toFixed(3));
+  const jsdVal = Number(Math.max(0, Math.min(1, jsd)).toFixed(3));
+
+  const status: HawkDriftResult["status"] =
+    psiVal >= 0.25 ? "SIGNIFICANT_DRIFT" : psiVal >= 0.10 ? "MODERATE_SHIFT" : "STABLE";
+  const recommendedGateAction: HawkDriftResult["recommendedGateAction"] =
+    status === "SIGNIFICANT_DRIFT" ? "MARK_PROVISIONAL" : status === "MODERATE_SHIFT" ? "WARN_ONLY" : "CLEAR";
+
+  return {
+    eventName,
+    propertyName,
+    status,
+    recommendedGateAction,
+    psi: psiVal,
+    jsDivergenceBits: jsdVal,
+    topDriver: breakdown[0] ?? null,
+    categories: breakdown,
+  };
+}

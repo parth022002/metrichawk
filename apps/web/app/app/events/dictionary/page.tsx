@@ -39,6 +39,7 @@ export default function EventDictionaryPage() {
     <WorkspaceShell>
       <PageHeader
         title="Event Dictionary & Schema Diff"
+        engineTag="HawkTrace Diff"
         description="Canonical versioned event contracts with strict PII allow-lists, lifecycle governance, and breaking-change diff analysis."
       />
 

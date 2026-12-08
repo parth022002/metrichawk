@@ -317,3 +317,113 @@ def compute_covariate_balance(covariates: list[dict[str, Any]]) -> list[dict[str
             }
         )
     return results
+
+
+def run_hawkvariance_cuped(
+    *,
+    control_post: list[float],
+    treatment_post: list[float],
+    control_pre: list[float],
+    treatment_pre: list[float],
+    alpha: float = 0.05,
+    max_covariate_smd: float = 0.10,
+    min_correlation: float = 0.05,
+) -> dict[str, Any]:
+    """HawkVariance-CUPED: safety-gated pre-exposure covariate variance reduction.
+
+    Computes optimal pooled theta = Cov(Y, X) / Var(X), adjusts post-assignment outcomes
+    only when pre-assignment covariate SMD <= max_covariate_smd and |rho| >= min_correlation,
+    and falls back fail-closed to unadjusted Welch ITT otherwise.
+    """
+    if len(control_post) != len(control_pre) or len(treatment_post) != len(treatment_pre):
+        raise ValueError("Pre-exposure covariate arrays must match post-assignment outcome array lengths")
+    if len(control_post) < 10 or len(treatment_post) < 10:
+        raise ValueError("At least 10 observations per arm are required for HawkVariance-CUPED")
+    if not (0.0 < alpha < 1.0):
+        raise ValueError("alpha must lie in (0, 1)")
+
+    unadjusted = analyze_continuous_welch(control_post, treatment_post, alpha=alpha)
+
+    c_pre = np.asarray(control_pre, dtype=float)
+    t_pre = np.asarray(treatment_pre, dtype=float)
+    c_post = np.asarray(control_post, dtype=float)
+    t_post = np.asarray(treatment_post, dtype=float)
+
+    pre_var_c = float(np.var(c_pre, ddof=1))
+    pre_var_t = float(np.var(t_pre, ddof=1))
+    pooled_pre_sd = math.sqrt((pre_var_c + pre_var_t) / 2.0)
+    covariate_smd = 0.0 if pooled_pre_sd == 0.0 else abs(float(np.mean(t_pre)) - float(np.mean(c_pre))) / pooled_pre_sd
+
+    pooled_pre = np.concatenate([c_pre, t_pre])
+    pooled_post = np.concatenate([c_post, t_post])
+    var_x = float(np.var(pooled_pre, ddof=1))
+    var_y = float(np.var(pooled_post, ddof=1))
+
+    if var_x <= 1e-12 or var_y <= 1e-12:
+        return {
+            "method": "HawkVariance-CUPED",
+            "status": "SUPPRESSED_DEGENERATE_COVARIATE",
+            "cuped_applied": False,
+            "covariate_smd": round(covariate_smd, 4),
+            "theta": 0.0,
+            "pearson_r": 0.0,
+            "variance_reduction_pct": 0.0,
+            "effective_sample_multiplier": 1.0,
+            "unadjusted": unadjusted,
+            "adjusted": unadjusted,
+        }
+
+    cov_xy = float(np.cov(pooled_post, pooled_pre, ddof=1)[0, 1])
+    theta = cov_xy / var_x
+    pearson_r = cov_xy / math.sqrt(var_x * var_y)
+
+    if covariate_smd > max_covariate_smd:
+        return {
+            "method": "HawkVariance-CUPED",
+            "status": "SUPPRESSED_COVARIATE_IMBALANCE",
+            "cuped_applied": False,
+            "covariate_smd": round(covariate_smd, 4),
+            "theta": round(theta, 6),
+            "pearson_r": round(pearson_r, 4),
+            "variance_reduction_pct": 0.0,
+            "effective_sample_multiplier": 1.0,
+            "unadjusted": unadjusted,
+            "adjusted": unadjusted,
+        }
+
+    if abs(pearson_r) < min_correlation:
+        return {
+            "method": "HawkVariance-CUPED",
+            "status": "NO_VARIANCE_SIGNAL",
+            "cuped_applied": False,
+            "covariate_smd": round(covariate_smd, 4),
+            "theta": round(theta, 6),
+            "pearson_r": round(pearson_r, 4),
+            "variance_reduction_pct": 0.0,
+            "effective_sample_multiplier": 1.0,
+            "unadjusted": unadjusted,
+            "adjusted": unadjusted,
+        }
+
+    mean_pre = float(np.mean(pooled_pre))
+    c_adj = (c_post - theta * (c_pre - mean_pre)).tolist()
+    t_adj = (t_post - theta * (t_pre - mean_pre)).tolist()
+    adjusted = analyze_continuous_welch(c_adj, t_adj, alpha=alpha)
+
+    pooled_adj = np.asarray(c_adj + t_adj, dtype=float)
+    var_adj = float(np.var(pooled_adj, ddof=1))
+    vr_ratio = max(0.0, min(0.95, 1.0 - (var_adj / var_y)))
+    multiplier = 1.0 / max(0.05, 1.0 - vr_ratio)
+
+    return {
+        "method": "HawkVariance-CUPED",
+        "status": "APPLIED",
+        "cuped_applied": True,
+        "covariate_smd": round(covariate_smd, 4),
+        "theta": round(theta, 6),
+        "pearson_r": round(pearson_r, 4),
+        "variance_reduction_pct": round(vr_ratio * 100.0, 2),
+        "effective_sample_multiplier": round(multiplier, 2),
+        "unadjusted": unadjusted,
+        "adjusted": adjusted,
+    }

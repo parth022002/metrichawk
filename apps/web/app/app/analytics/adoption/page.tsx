@@ -15,6 +15,7 @@ export default function FeatureAdoptionPage() {
     <WorkspaceShell>
       <PageHeader
         title="Feature Adoption & Saved Segments"
+        engineTag="Exposed vs Eligible"
         description="Measure meaningful feature usage without conflating eligible populations, exposed users, and active repeat usage."
         action={
           <div className="inline-flex rounded-lg border border-[#E4E7EC] bg-white p-0.5 text-xs" role="group" aria-label="Adoption denominator basis">

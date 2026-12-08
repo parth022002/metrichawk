@@ -37,9 +37,9 @@ export default function PlatformEventQualityPage() {
             },
             {
               icon: AlertTriangle,
-              tag: "Reconciliation",
-              title: "Honest denominators",
-              text: "Coverage loss is never guessed from accepted events alone; reconciled directly against host source counts.",
+              tag: "HawkDrift-PSI",
+              title: "Semantic enum drift",
+              text: "Monitors categorical enums and discrete buckets with PSI & Jensen-Shannon divergence to catch silent shifts inside schema-valid events.",
             },
           ].map((item) => {
             const Icon = item.icon;

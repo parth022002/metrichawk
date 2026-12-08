@@ -17,7 +17,8 @@ export default function CohortExplorerPage() {
   return (
     <WorkspaceShell>
       <PageHeader
-        title="Cohort Explorer (HawkMature-Horizon)"
+        title="Cohort Explorer"
+        engineTag="HawkMature-Horizon"
         description="Exact-day and rolling retention with strict right-censoring boundaries. Immature cohorts are hatched and excluded from mature headlines."
         action={
           <div className="inline-flex rounded-lg border border-[#E4E7EC] bg-white p-0.5 text-xs" role="group" aria-label="Retention mode">

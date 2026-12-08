@@ -66,6 +66,7 @@ export default function MetricRegistryPage() {
     <WorkspaceShell>
       <PageHeader
         title="Metric Contract Registry"
+        engineTag="Canonical Contracts"
         description="One canonical, versioned definition per KPI—reused identically across Product Health, Funnels, Cohorts, Experiments, and Exports."
         action={
           <button
