@@ -3,6 +3,9 @@
   <h1>MetricHawk — Product Intelligence Platform</h1>
   <p><strong>Product Analytics, Schema Governance &amp; Experiment Integrity · <em>Measure What Matters. Trust What You Learn.</em></strong></p>
   <p>
+    <code>product-analytics</code> · <code>experimentation</code> · <code>ab-testing</code> · <code>data-quality</code> · <code>causal-inference</code> · <code>cuped</code> · <code>cupac</code> · <code>sample-ratio-mismatch</code> · <code>markov-attribution</code> · <code>ai-guardrails</code>
+  </p>
+  <p>
     <a href="https://metrichawk.vercel.app"><strong>Live Web App &amp; Studio</strong></a> ·
     <a href="https://metrichawk-api.onrender.com/docs"><strong>Backend API (Render)</strong></a> ·
     <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a> ·
@@ -26,6 +29,40 @@ Instead of rendering confident-looking charts over broken instrumentation, Metri
 | **All-in-One Platform Studio** | https://metrichawk.vercel.app/app/intelligence | 6-in-1 tabbed workbench for Auto-Pilot, Web Audit, Quality, ML, Experiments & AI |
 | **Backend API & Worker (Render)** | https://metrichawk-api.onrender.com | FastAPI, SQLAlchemy 2.x, Neon PostgreSQL (RLS), embedded `SKIP LOCKED` worker |
 | **Health Checks** | `/api/health/observability` · `/health/ready` | Production observability & live database readiness probes |
+
+---
+
+## The Problem MetricHawk Solves
+
+Modern product analytics tools (`GA4`, `Mixpanel`, `Amplitude`, `PostHog`) prioritize fast chart rendering and DOM autocapture, but routinely produce **misleading or invalid product conclusions** in real engineering teams:
+
+| Hidden Failure Mode | What Goes Wrong in Typical Tools | How MetricHawk Prevents It Deterministically |
+|---|---|---|
+| **Silent Schema Drift** | Missing or renamed event properties silently drop funnel steps to `0%` without warning downstream reports. | **HawkTrace DAG** validates every payload against versioned contracts and automatically marks impacted metrics and experiments compromised. |
+| **Semantic Enum Drift** | Payloads remain schema-valid while category distributions (e.g., `model_tier`, `duration_bucket`) silently shift due to frontend regressions. | **HawkDrift-PSI** computes Laplace-smoothed $PSI$ and Jensen-Shannon divergence ($JSD$) across enum buckets to raise early warnings. |
+| **Denominator Drift** | Overview dashboards count all signups while feature pages count exposed users, creating conflicting KPI numbers across teams. | **11-Field Metric Contract Registry** pins exact numerator, denominator, eligibility filters, exclusions, window, and version across every UI view and CSV export. |
+| **Immature Cohort Crash** | Users who signed up 2 days ago appear as `0%` Day-7 retention next to completed cohorts. | **HawkMature-Horizon** mathematically separates `Mature`, `Provisional (24h)`, and `Right-Censored` cohorts and visually hatches unobserved windows. |
+| **Masked SRM & Exposure Dilution** | Cumulative `50/50` counts hide multi-day randomization outages; unexposed users dilute Intention-to-Treat statistical power. | **HawkGuard-SRM++** runs Bonferroni-Holm daily strata $\chi^2$ checks + covariate $SMD$, while **HawkGate-ITT** separates Assignment from Exposure to report both ITT, $VIF$, and Complier $CACE$. |
+| **Unverified Attribution & Peeking** | Broken channel telemetry inflates channel ROI; repeated dashboard peeking inflates false positives; LLMs hallucinate lift numbers. | **HawkAttrib-MarkovShapley** discounts channels by telemetry reliability, **HawkPeek-Alpha** enforces always-valid $mSPRT$, and **HawkVerify-AI** fails closed unless every metric token reconciles to stored `analysis_run_id` results. |
+
+---
+
+## Proprietary & Unique Innovations
+
+1. **Synchronized Fault-Propagating 5-Stage Orchestrator (`orchestrator.py`):** Unlike disjoint analytics widgets, MetricHawk executes **Quality -> ML Cohorts -> Causal Experimentation -> Attribution -> AI Synthesis** as one dependency DAG where upstream instrumentation faults automatically suppress unsafe variance reduction (`CUPAC`), downgrade channel weights, and block AI winner claims.
+2. **All-in-One 6-in-1 Studio (`/app/intelligence`):** Collapses traditionally scattered growth, quality, experimentation, ML, and governance tooling into one intuitive 6-tab cockpit so both engineers and non-technical stakeholders can audit sites, resolve event faults, forecast cohorts, verify experiments, and check AI claims in one screen.
+3. **Stratified Bonferroni-Holm SRM++ with Covariate Balance & Safety-Gated Out-of-Fold CUPAC:** Goes beyond standard aggregate SRM by checking per-day stratum $\chi^2$, pre-assignment Standardized Mean Difference ($SMD$), and automatically disabling variance reduction whenever covariate imbalance triggers.
+4. **Hard Boundary Between Observed Denominators and ML Forecasts (`HawkPredict-ML`):** Fader-Hardie Shifted-Beta-Geometric (`sBG`) LTV projections and L2 Logistic Propensity drivers are strictly labeled as model forecasts and isolated from canonical KPI denominators.
+5. **Telemetry-Reliability-Weighted Markov-Shapley Attribution & Floor-Locked Bandits:** Multi-touch conversion credit blends absorbing Markov Removal Effects with Shapley coalition values adjusted by live event quality weights, paired with Thompson Sampling / UCB1-Tuned bandits constrained by a hard causal exploration floor.
+6. **Deterministic Read-Only AI Claim Compiler (`HawkVerify-AI`):** Inspects natural-language summaries token by token against stored aggregate statistics and preflight status—eliminating numeric hallucinations and unsafe causal wording before executive decision records are saved.
+7. **Privacy-By-Design Edge Quarantine & RLS Enforcement:** Zero autocapture, fail-closed `unknown` consent, automatic rejection/redaction of PII keys/values at ingestion, cryptographic HMAC key hashing, formula-sanitized CSV exports (`SEC-010`), SSRF-safe public scanning (`HawkAudit-Web`), and PostgreSQL Row-Level Security (`RLS`).
+
+---
+
+## Target Use Cases & Scope Boundaries
+
+* **Who It Is Built For:** SaaS product teams, growth/data engineers, experimentation leads, and security-conscious organizations running controlled web/backend telemetry who need verifiable KPIs and defensible A/B decisions.
+* **Intentional Non-Goals (Scope Discipline):** MetricHawk deliberately excludes full DOM session replay, uncurated autocapture, raw user document storage, customer-data-platform (CDP) routing, and autonomous unreviewed winner rollouts.
 
 ---
 
@@ -270,3 +307,9 @@ cd apps/web && npm run typecheck && npm run lint && npm run build
 | [`docs/PHASE0_COMPLIANCE_AND_RETENTION.md`](docs/PHASE0_COMPLIANCE_AND_RETENTION.md) | DPDP & CERT-In privacy baseline, consent fail-closed rules & retention policies |
 | [`docs/OPERATIONAL_RUNBOOKS.md`](docs/OPERATIONAL_RUNBOOKS.md) | Production incident, backup/DR, key compromise & worker DLQ runbooks |
 | [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) | Detailed audit of completed subsystems & external pre-commercial checklist |
+
+---
+
+## Keywords & GitHub Topics
+
+`product-analytics` · `product-intelligence` · `experimentation` · `ab-testing` · `causal-inference` · `data-quality` · `schema-governance` · `sample-ratio-mismatch` · `cuped` · `cupac` · `sequential-testing` · `msprt` · `cohort-analysis` · `markov-attribution` · `shapley-value` · `multi-armed-bandit` · `thompson-sampling` · `ai-guardrails` · `llm-hallucination-prevention` · `privacy-by-design` · `dpdp` · `row-level-security` · `nextjs` · `fastapi` · `postgresql` · `typescript-sdk`
