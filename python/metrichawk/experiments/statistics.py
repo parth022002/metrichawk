@@ -102,6 +102,24 @@ def run_hawkguard_srm_plus(
     agg_p = float(chi2_res.pvalue)
     agg_passed = agg_p >= srm_alpha
 
+    # Exact Log-Likelihood Ratio G-test & Beta-Binomial Bayes Factor BF_10 (M1: p ~ Uniform(0,1) vs M0: p = p_expected)
+    p_exp_t = expected_treatment_pct / 100.0
+    p_exp_c = 1.0 - p_exp_t
+    obs_c = max(0, control_assigned)
+    obs_t = max(0, treatment_assigned)
+    g_stat = 0.0
+    if obs_c > 0 and exp_c > 0:
+        g_stat += 2.0 * obs_c * math.log(obs_c / exp_c)
+    if obs_t > 0 and exp_t > 0:
+        g_stat += 2.0 * obs_t * math.log(obs_t / exp_t)
+    g_p_val = float(stats.chi2.sf(g_stat, df=1))
+
+    # log BF_10 = log Beta(obs_t+1, obs_c+1) - [obs_t*log(p_exp_t) + obs_c*log(p_exp_c)]
+    from scipy.special import betaln
+    log_m1 = float(betaln(obs_t + 1.0, obs_c + 1.0))
+    log_m0 = obs_t * math.log(max(1e-12, p_exp_t)) + obs_c * math.log(max(1e-12, p_exp_c))
+    bayes_factor_10 = math.exp(min(50.0, max(-50.0, log_m1 - log_m0)))
+
     stratum_rows = []
     raw_p_values = []
     valid_indices = []
@@ -166,6 +184,9 @@ def run_hawkguard_srm_plus(
         "status": status,
         "aggregate_chi2": round(agg_chi2, 4),
         "aggregate_p_value": round(agg_p, 6),
+        "aggregate_g_stat": round(g_stat, 4),
+        "aggregate_g_p_value": round(g_p_val, 6),
+        "srm_bayes_factor_10": round(bayes_factor_10, 4),
         "aggregate_passed": agg_passed,
         "temporal_drift_detected": temporal_drift,
         "strata": stratum_rows,
@@ -215,21 +236,32 @@ def analyze_binary_itt_cace(
         alpha=alpha,
     )
 
-    # CACE / Bloom Wald estimator when contamination is bounded and treatment exposure rate > 0.1
+    # CACE / Bloom Wald estimator + Fieller-Adjusted 95% CI when contamination is bounded and exposure > 0.10
     cace_lift_pp = None
     cace_se_pp = None
+    cace_fieller_low_pp = None
+    cace_fieller_high_pp = None
     if not contamination_blocked and r_t > 0.10:
         cace_diff = itt_diff / r_t
         se_itt = math.sqrt((p_c * (1.0 - p_c)) / control_assigned + (p_t * (1.0 - p_t)) / treatment_assigned)
-        # First-order Delta-method approximation treating r_t with high precision
+        se_comp = math.sqrt((r_t * (1.0 - r_t)) / treatment_assigned)
+        z_crit = float(stats.norm.ppf(1.0 - alpha / 2.0))
         cace_lift_pp = round(cace_diff * 100.0, 3)
         cace_se_pp = round((se_itt / r_t) * 100.0, 3)
+
+        # Fieller theorem confidence bounds accounting for finite treatment exposure compliance variance
+        g_denom = (z_crit ** 2) * (se_comp ** 2) / (r_t ** 2)
+        if g_denom < 0.99:
+            half_root = math.sqrt(max(0.0, (se_itt ** 2) + (cace_diff ** 2) * (se_comp ** 2) - g_denom * (se_itt ** 2)))
+            denom_adj = 1.0 - g_denom
+            cace_fieller_low_pp = round(((cace_diff - z_crit * (half_root / r_t)) / denom_adj) * 100.0, 3)
+            cace_fieller_high_pp = round(((cace_diff + z_crit * (half_root / r_t)) / denom_adj) * 100.0, 3)
 
     mean_compliance = max(0.05, (r_c + r_t) / 2.0)
     vif = 1.0 / (mean_compliance ** 2)
 
     return {
-        "method": "two_proportion_itt_newcombe_wilson + cace_bloom",
+        "method": "two_proportion_itt_newcombe_wilson + cace_bloom_fieller",
         "alpha": alpha,
         "control_rate_pct": round(p_c * 100.0, 3),
         "treatment_rate_pct": round(p_t * 100.0, 3),
@@ -244,6 +276,8 @@ def analyze_binary_itt_cace(
         "exposure_asymmetry_p_value": round(float(exp_asym_p), 6),
         "cace_lift_pp": cace_lift_pp,
         "cace_se_pp": cace_se_pp,
+        "cace_fieller_low_pp": cace_fieller_low_pp,
+        "cace_fieller_high_pp": cace_fieller_high_pp,
         "variance_inflation_factor": round(vif, 3),
     }
 
@@ -426,4 +460,212 @@ def run_hawkvariance_cuped(
         "effective_sample_multiplier": round(multiplier, 2),
         "unadjusted": unadjusted,
         "adjusted": adjusted,
+    }
+
+
+def run_hawkvariance_cupac(
+    *,
+    control_post: list[float],
+    treatment_post: list[float],
+    control_covariates: list[list[float]],
+    treatment_covariates: list[list[float]],
+    ridge_alpha: float = 1.0,
+    n_folds: int = 5,
+    alpha: float = 0.05,
+    max_covariate_smd: float = 0.10,
+) -> dict[str, Any]:
+    """HawkVariance-CUPAC: K-fold cross-fitted Ridge-regularized multi-covariate adjustment.
+
+    Eliminates in-sample regression overfitting while supporting multiple pre-assignment
+    covariates simultaneously. Fails closed if any covariate violates |SMD| <= 0.10.
+    """
+    n_c = len(control_post)
+    n_t = len(treatment_post)
+    if n_c < 15 or n_t < 15:
+        raise ValueError("At least 15 observations per arm are required for K-fold CUPAC")
+    if len(control_covariates) != n_c or len(treatment_covariates) != n_t:
+        raise ValueError("Covariate matrix row counts must match outcome lengths")
+
+    x_c = np.asarray(control_covariates, dtype=float)
+    x_t = np.asarray(treatment_covariates, dtype=float)
+    if x_c.ndim != 2 or x_t.ndim != 2 or x_c.shape[1] != x_t.shape[1] or x_c.shape[1] < 1:
+        raise ValueError("Covariates must be non-empty 2D matrices with matching feature counts")
+
+    unadjusted = analyze_continuous_welch(control_post, treatment_post, alpha=alpha)
+    n_features = x_c.shape[1]
+    feature_smds: list[float] = []
+    for j in range(n_features):
+        var_cj = float(np.var(x_c[:, j], ddof=1))
+        var_tj = float(np.var(x_t[:, j], ddof=1))
+        sd_j = math.sqrt((var_cj + var_tj) / 2.0)
+        smd_j = 0.0 if sd_j == 0.0 else abs(float(np.mean(x_t[:, j])) - float(np.mean(x_c[:, j]))) / sd_j
+        feature_smds.append(round(smd_j, 4))
+
+    max_smd = max(feature_smds)
+    if max_smd > max_covariate_smd:
+        return {
+            "method": "HawkVariance-CUPAC-KFold",
+            "status": "SUPPRESSED_COVARIATE_IMBALANCE",
+            "cupac_applied": False,
+            "feature_smds": feature_smds,
+            "max_covariate_smd": max_smd,
+            "variance_reduction_pct": 0.0,
+            "effective_sample_multiplier": 1.0,
+            "unadjusted": unadjusted,
+            "adjusted": unadjusted,
+        }
+
+    x_all = np.vstack([x_c, x_t])
+    y_all = np.concatenate([np.asarray(control_post, dtype=float), np.asarray(treatment_post, dtype=float)])
+    n_total = len(y_all)
+    var_y = float(np.var(y_all, ddof=1))
+    if var_y <= 1e-12:
+        return {
+            "method": "HawkVariance-CUPAC-KFold",
+            "status": "DEGENERATE_OUTCOME",
+            "cupac_applied": False,
+            "feature_smds": feature_smds,
+            "max_covariate_smd": max_smd,
+            "variance_reduction_pct": 0.0,
+            "effective_sample_multiplier": 1.0,
+            "unadjusted": unadjusted,
+            "adjusted": unadjusted,
+        }
+
+    # Standardize covariates using full pre-assignment matrix (never peeks at outcomes)
+    col_means = np.mean(x_all, axis=0)
+    col_stds = np.where(np.std(x_all, axis=0) < 1e-9, 1.0, np.std(x_all, axis=0))
+    x_std = (x_all - col_means) / col_stds
+
+    k = max(2, min(n_folds, n_total // 4))
+    fold_ids = np.arange(n_total) % k
+    oof_preds = np.zeros(n_total, dtype=float)
+    eye = np.eye(n_features + 1, dtype=float)
+    eye[0, 0] = 0.0  # Do not penalize intercept
+
+    for fold in range(k):
+        train_mask = fold_ids != fold
+        val_mask = fold_ids == fold
+        x_tr = np.column_stack([np.ones(np.sum(train_mask)), x_std[train_mask]])
+        x_val = np.column_stack([np.ones(np.sum(val_mask)), x_std[val_mask]])
+        y_tr = y_all[train_mask]
+        beta = np.linalg.solve(x_tr.T @ x_tr + ridge_alpha * eye, x_tr.T @ y_tr)
+        oof_preds[val_mask] = x_val @ beta
+
+    oof_centered = oof_preds - float(np.mean(oof_preds))
+    y_adj = y_all - oof_centered
+    c_adj = y_adj[:n_c].tolist()
+    t_adj = y_adj[n_c:].tolist()
+    adjusted = analyze_continuous_welch(c_adj, t_adj, alpha=alpha)
+
+    var_adj = float(np.var(y_adj, ddof=1))
+    vr_ratio = max(0.0, min(0.95, 1.0 - (var_adj / var_y)))
+    if vr_ratio < 0.01:
+        return {
+            "method": "HawkVariance-CUPAC-KFold",
+            "status": "NO_VARIANCE_SIGNAL",
+            "cupac_applied": False,
+            "feature_smds": feature_smds,
+            "max_covariate_smd": max_smd,
+            "variance_reduction_pct": 0.0,
+            "effective_sample_multiplier": 1.0,
+            "unadjusted": unadjusted,
+            "adjusted": unadjusted,
+        }
+
+    return {
+        "method": "HawkVariance-CUPAC-KFold",
+        "status": "APPLIED",
+        "cupac_applied": True,
+        "folds": k,
+        "feature_count": n_features,
+        "feature_smds": feature_smds,
+        "max_covariate_smd": max_smd,
+        "variance_reduction_pct": round(vr_ratio * 100.0, 2),
+        "effective_sample_multiplier": round(1.0 / max(0.05, 1.0 - vr_ratio), 2),
+        "unadjusted": unadjusted,
+        "adjusted": adjusted,
+    }
+
+
+def run_hawkpeek_sequential(
+    *,
+    checkpoints: list[dict[str, Any]],
+    planned_total_per_arm: int,
+    alpha: float = 0.05,
+    prior_tau_sq: float = 0.0025,
+) -> dict[str, Any]:
+    """HawkPeek-Alpha: Always-Valid mSPRT supermartingale & Lan-DeMets O'Brien-Fleming monitor.
+
+    Eliminates Type-I peeking inflation across continuous telemetry checkpoints while preserving
+    fixed-horizon rigor via an information-fraction O'Brien-Fleming alpha-spending boundary.
+    """
+    if not checkpoints:
+        raise ValueError("At least one cumulative sequential checkpoint is required")
+    if planned_total_per_arm < 20:
+        raise ValueError("planned_total_per_arm must be >= 20")
+
+    z_alpha = float(stats.norm.ppf(1.0 - alpha / 2.0))
+    running_min_p = 1.0
+    prev_spent = 0.0
+    results: list[dict[str, Any]] = []
+
+    for idx, cp in enumerate(checkpoints):
+        n_c = max(1, int(cp["control_n"]))
+        n_t = max(1, int(cp["treatment_n"]))
+        k_c = max(0, min(n_c, int(cp["control_conversions"])))
+        k_t = max(0, min(n_t, int(cp["treatment_conversions"])))
+        label = str(cp.get("label", f"Day {idx + 1}"))
+
+        p_c = k_c / n_c
+        p_t = k_t / n_t
+        diff = p_t - p_c
+        sigma_sq = max(1e-8, (p_c * (1.0 - p_c)) / n_c + (p_t * (1.0 - p_t)) / n_t)
+
+        # Johari et al. Gaussian-mixture sequential probability ratio test statistic
+        ratio_var = sigma_sq / (sigma_sq + prior_tau_sq)
+        exponent = min(80.0, (prior_tau_sq * (diff ** 2)) / (2.0 * sigma_sq * (sigma_sq + prior_tau_sq)))
+        lambda_mix = math.sqrt(ratio_var) * math.exp(exponent)
+        instant_p = min(1.0, 1.0 / max(1e-12, lambda_mix))
+        running_min_p = min(running_min_p, instant_p)
+
+        # Always-Valid confidence sequence half-width at threshold 1/alpha
+        av_radius = math.sqrt(
+            ((sigma_sq + prior_tau_sq) / prior_tau_sq)
+            * sigma_sq
+            * max(0.0, math.log((sigma_sq + prior_tau_sq) / (sigma_sq * (alpha ** 2))))
+        )
+
+        info_frac = max(0.01, min(1.0, ((n_c + n_t) / 2.0) / planned_total_per_arm))
+        obf_cum_alpha = float(2.0 * (1.0 - stats.norm.cdf(z_alpha / math.sqrt(info_frac))))
+        incremental_alpha = max(0.0, obf_cum_alpha - prev_spent)
+        prev_spent = max(prev_spent, obf_cum_alpha)
+        obf_z_boundary = float(stats.norm.ppf(1.0 - obf_cum_alpha / 2.0)) if obf_cum_alpha > 1e-12 else 8.0
+        obs_z = abs(diff) / math.sqrt(sigma_sq)
+
+        results.append(
+            {
+                "label": label,
+                "control_n": n_c,
+                "treatment_n": n_t,
+                "lift_pp": round(diff * 100.0, 3),
+                "always_valid_p_value": round(running_min_p, 6),
+                "msprt_lambda": round(lambda_mix, 3),
+                "always_valid_ci_low_pp": round((diff - av_radius) * 100.0, 3),
+                "always_valid_ci_high_pp": round((diff + av_radius) * 100.0, 3),
+                "information_fraction": round(info_frac, 3),
+                "obf_z_boundary": round(obf_z_boundary, 3),
+                "observed_z": round(obs_z, 3),
+                "obf_incremental_alpha": round(incremental_alpha, 6),
+                "early_signal_crossed": running_min_p < alpha and obs_z >= obf_z_boundary,
+            }
+        )
+
+    final_row = results[-1]
+    return {
+        "method": "HawkPeek-Alpha (mSPRT + Lan-DeMets OBF)",
+        "alpha": alpha,
+        "latest_always_valid_p": final_row["always_valid_p_value"],
+        "early_stop_recommended": any(r["early_signal_crossed"] for r in results),
+        "checkpoints": results,
     }

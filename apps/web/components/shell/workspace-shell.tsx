@@ -24,6 +24,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Users,
   X,
 } from "lucide-react";
@@ -64,6 +65,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/app/analytics/funnels", label: "Funnel Builder", icon: GitBranch },
       { href: "/app/analytics/cohorts", label: "Cohort Explorer", icon: Layers3 },
       { href: "/app/analytics/adoption", label: "Feature Adoption", icon: LineChart },
+      { href: "/app/intelligence", label: "ML, Marketing & Web Audit", icon: Sparkles },
     ],
   },
   {

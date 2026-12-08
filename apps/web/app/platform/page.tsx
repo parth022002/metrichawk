@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Activity, BookOpenCheck, FlaskConical, ClipboardCheck } from "lucide-react";
+import { ArrowRight, Activity, BookOpenCheck, FlaskConical, ClipboardCheck, Sparkles } from "lucide-react";
 import { MarketingShell } from "@/components/shell/marketing-shell";
 import { MarketingPageHero } from "@/components/marketing/page-hero";
 
@@ -36,6 +36,14 @@ const MODULES = [
       "Record ship, iterate, stop, continue, or inconclusive outcomes linked to exact analysis_run_id, metric versions, caveats, and verified executive briefs.",
     icon: ClipboardCheck,
   },
+  {
+    href: "/app/intelligence",
+    tag: "ML + Marketing + Web Audit",
+    title: "Predictive ML, Attribution & Public Web Auditor",
+    summary:
+      "Run SSRF-safe public site instrumentation audits (HawkAudit-Web), sBG cohort forecasts, L2 logistic propensity, Markov-Shapley attribution, and SRM-safe bandits.",
+    icon: Sparkles,
+  },
 ];
 
 export default function PlatformPage() {
@@ -52,10 +60,11 @@ export default function PlatformPage() {
 
       <section className="mx-auto max-w-[1280px] px-5 py-14 md:px-8">
         <div className="grid gap-6 md:grid-cols-2">
-          {MODULES.map((m) => {
+          {MODULES.map((m, idx) => {
             const Icon = m.icon;
+            const spanClass = idx === MODULES.length - 1 && MODULES.length % 2 === 1 ? "md:col-span-2" : "";
             return (
-              <Link key={m.href} href={m.href} className="surface-card-interactive flex flex-col justify-between p-7">
+              <Link key={m.href} href={m.href} className={`surface-card-interactive flex flex-col justify-between p-7 ${spanClass}`}>
                 <div>
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EFF8FF] text-[#0753BE]">

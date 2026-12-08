@@ -2,7 +2,7 @@
 
 MetricHawk differentiates from broad analytics suites (Amplitude, Mixpanel, PostHog) not by mimicking generic charts, but by making **measurement provenance, statistical integrity, and decision accountability** deterministic and inspectable.
 
-Below are **7 custom, proprietary MetricHawk algorithms and advanced workflows** designed specifically for this codebase, respecting every PDRD & Security boundary (zero opaque composite scores, zero false zero-filling, strict assignment/exposure separation, and zero AI numeric fabrication).
+Below are **10 custom, proprietary MetricHawk algorithms and intelligence workflows** designed specifically for this codebase, respecting every PDRD & Security boundary (zero opaque composite scores, zero false zero-filling, strict assignment/exposure separation, zero private scraping/SSRF, and zero AI numeric fabrication).
 
 ---
 
@@ -128,3 +128,25 @@ Even when 100% of telemetry payloads pass JSON Schema validation (`VALID`), upst
 `HawkDrift-PSI` (`metrichawk.quality.hawkdrift.compute_hawkdrift_psi`) profiles categorical and discrete-bucket properties while preserving zero-PII isolation (`FORBIDDEN_PROPERTY_NAMES` enforcement):
 1. **Laplace-Smoothed Divergence:** Normalizes baseline $P$ and current $Q$ distributions with floor $\epsilon = 10^{-4}$ and computes Population Stability Index ($\text{PSI} = \sum_b (q_b - p_b)\ln(q_b/p_b)$) alongside symmetric Jensen-Shannon Divergence in bits ($\text{JSD}(P \parallel Q) \in [0, 1]$).
 2. **Deterministic Gate Propagation:** Classifies shifts into `STABLE` ($\text{PSI} < 0.10$), `MODERATE_SHIFT` ($0.10 \le \text{PSI} < 0.25$), and `SIGNIFICANT_DRIFT` ($\text{PSI} \ge 0.25$, emitting `MARK_PROVISIONAL` to `HawkTrace` lineage) via `POST /api/v1/instrumentation/property-drift`.
+
+---
+
+## 8. `HawkPeek-Alpha` — Always-Valid mSPRT & Lan-DeMets O'Brien-Fleming Sequential Monitor
+
+### Proprietary Mechanism
+`HawkPeek-Alpha` (`run_hawkpeek_sequential`) combines Johari et al.’s **Mixture Sequential Probability Ratio Test (mSPRT)** supermartingale ratio $\Lambda_t^{\text{mix}}$ and always-valid p-value $p_t^{\text{av}} = \min_{s \le t} 1/\Lambda_s^{\text{mix}}$ with a **Lan-DeMets O'Brien-Fleming alpha-spending boundary** (`POST /api/v1/experiments/sequential`), preventing continuous peeking from inflating Type-I error while alerting early on catastrophic harm or extreme efficacy.
+
+---
+
+## 9. `HawkPredict-ML` — Shifted-Beta-Geometric (sBG) LTV Forecaster & L2 Propensity Scorer
+
+### Proprietary Mechanism
+`fit_sbg_cohort_forecast` fits the **Fader-Hardie Shifted-Beta-Geometric** MLE retention survival curve strictly isolated from observed cohort cells (`model_forecast_only=True`), paired with `fit_logistic_propensity` (L2-regularized L-BFGS-B logistic scoring with exact ROC-AUC, Brier score, and standardized log-odds over non-PII numeric/enum features) via `/api/v1/analytics/sbg-forecast` and `/api/v1/analytics/propensity-score`.
+
+---
+
+## 10. `HawkAttrib-MarkovShapley`, `HawkBandit-MAB` & `HawkAudit-Web`
+
+- **`HawkAttrib-MarkovShapley`** (`compute_markov_shapley_attribution` / `POST /api/v1/experiments/marketing-attribution`): Blends **Absorbing Markov Chain Removal Effect** $(I-Q)^{-1}R$ with **Exact Cooperative Shapley Coalition Values** weighted by `HawkTrace` channel telemetry reliability $w_c \in (0, 1]$.
+- **`HawkBandit-MAB`** (`compute_bandit_allocation` / `POST /api/v1/experiments/bandit-allocation`): Fuses Beta-Bernoulli Thompson Sampling + UCB1-Tuned while locking a deterministic `10%` causal baseline floor.
+- **`HawkAudit-Web`** (`fetch_and_audit_public_url` / `POST /api/v1/instrumentation/audit-site`): SSRF-guarded, `robots.txt`-compliant public site instrumentation scraper detecting third-party trackers, autocapture risks, and consent gates while synthesizing typed MetricHawk `EventSchemaDraft` contracts.

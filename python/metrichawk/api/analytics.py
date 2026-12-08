@@ -16,6 +16,7 @@ from metrichawk.analytics.engine import (
     compute_funnel,
     compute_product_health,
 )
+from metrichawk.analytics.ml_marketing import fit_logistic_propensity, fit_sbg_cohort_forecast
 from metrichawk.db.models import AnalysisRun, AuditLog, RawEvent
 from metrichawk.db.session import get_db
 from metrichawk.governance.auth import Principal, get_principal
@@ -375,3 +376,49 @@ def export_analytics_csv(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="metrichawk-{payload.report_kind}.csv"'},
     )
+
+
+class SbgForecastRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    observed_cohort_sizes: list[int] = Field(min_length=3, max_length=60)
+    forecast_periods: int = Field(default=12, ge=3, le=60)
+
+
+class PropensityScoreRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    feature_names: list[str] = Field(min_length=1, max_length=25)
+    features: list[list[float]] = Field(min_length=20, max_length=20000)
+    labels: list[int] = Field(min_length=20, max_length=20000)
+    l2_lambda: float = Field(default=1.0, ge=0.01, le=500.0)
+
+
+@router.post("/sbg-forecast")
+def run_sbg_forecast(
+    payload: SbgForecastRequest,
+    principal: Principal = Depends(get_principal),
+):
+    """Fit Shifted-Beta-Geometric cohort survival forecast clearly separated from observed cells."""
+    try:
+        return fit_sbg_cohort_forecast(
+            observed_cohort_sizes=payload.observed_cohort_sizes,
+            forecast_periods=payload.forecast_periods,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/propensity-score")
+def run_propensity_score(
+    payload: PropensityScoreRequest,
+    principal: Principal = Depends(get_principal),
+):
+    """Fit L2-regularized logistic activation/churn propensity model over non-PII features."""
+    try:
+        return fit_logistic_propensity(
+            feature_names=payload.feature_names,
+            features=payload.features,
+            labels=payload.labels,
+            l2_lambda=payload.l2_lambda,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

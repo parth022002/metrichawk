@@ -7,6 +7,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from metrichawk.analytics.ml_marketing import (
+    compute_bandit_allocation,
+    compute_markov_shapley_attribution,
+)
 from metrichawk.core.config import get_settings
 from metrichawk.db.models import (
     AnalysisRun,
@@ -31,6 +35,8 @@ from metrichawk.experiments.statistics import (
     compute_covariate_balance,
     plan_sample_size_with_dilution,
     run_hawkguard_srm_plus,
+    run_hawkpeek_sequential,
+    run_hawkvariance_cupac,
     run_hawkvariance_cuped,
 )
 from metrichawk.governance.auth import Principal, get_principal
@@ -102,6 +108,60 @@ class CupedAnalysisRequest(BaseModel):
     control_pre: list[float] = Field(min_length=10, max_length=25000)
     treatment_pre: list[float] = Field(min_length=10, max_length=25000)
     alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
+
+
+class CupacAnalysisRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    control_post: list[float] = Field(min_length=15, max_length=25000)
+    treatment_post: list[float] = Field(min_length=15, max_length=25000)
+    control_covariates: list[list[float]] = Field(min_length=15, max_length=25000)
+    treatment_covariates: list[list[float]] = Field(min_length=15, max_length=25000)
+    ridge_alpha: float = Field(default=1.0, ge=0.01, le=1000.0)
+    alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
+
+
+class SequentialCheckpoint(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str = Field(min_length=1, max_length=64)
+    control_n: int = Field(ge=1)
+    treatment_n: int = Field(ge=1)
+    control_conversions: int = Field(ge=0)
+    treatment_conversions: int = Field(ge=0)
+
+
+class SequentialAnalysisRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    checkpoints: list[SequentialCheckpoint] = Field(min_length=1, max_length=90)
+    planned_total_per_arm: int = Field(ge=20)
+    alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
+    prior_tau_sq: float = Field(default=0.0025, gt=1e-6, le=0.5)
+
+
+class BanditArmInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=80)
+    trials: int = Field(ge=1)
+    conversions: int = Field(ge=0)
+
+
+class BanditAllocationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    arms: list[BanditArmInput] = Field(min_length=2, max_length=10)
+    min_guardrail_floor: float = Field(default=0.10, ge=0.05, le=0.35)
+
+
+class JourneyPathInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    path: list[str] = Field(min_length=1, max_length=12)
+    conversions: float = Field(ge=0.0)
+    non_conversions: float = Field(ge=0.0)
+
+
+class MarketingAttributionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    journeys: list[JourneyPathInput] = Field(min_length=1, max_length=5000)
+    markov_blend_lambda: float = Field(default=0.55, ge=0.0, le=1.0)
+    channel_reliability_weights: dict[str, float] = Field(default_factory=dict)
 
 
 def _experiment_or_404(db: Session, workspace_id: str, experiment_id: str) -> ExperimentPlan:
@@ -734,6 +794,81 @@ def evaluate_hawkvariance_cuped(
             control_pre=payload.control_pre,
             treatment_pre=payload.treatment_pre,
             alpha=payload.alpha,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/cupac")
+def evaluate_hawkvariance_cupac(
+    payload: CupacAnalysisRequest,
+    principal: Principal = Depends(get_principal),
+):
+    """Run K-fold cross-fitted Ridge-regularized multi-covariate CUPAC variance reduction."""
+    if principal.role not in {"owner", "admin", "analyst"}:
+        raise HTTPException(status_code=403, detail="Insufficient role")
+    try:
+        return run_hawkvariance_cupac(
+            control_post=payload.control_post,
+            treatment_post=payload.treatment_post,
+            control_covariates=payload.control_covariates,
+            treatment_covariates=payload.treatment_covariates,
+            ridge_alpha=payload.ridge_alpha,
+            alpha=payload.alpha,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/sequential")
+def evaluate_sequential_monitor(
+    payload: SequentialAnalysisRequest,
+    principal: Principal = Depends(get_principal),
+):
+    """Run HawkPeek-Alpha always-valid mSPRT & Lan-DeMets O'Brien-Fleming sequential monitor."""
+    if principal.role not in {"owner", "admin", "analyst"}:
+        raise HTTPException(status_code=403, detail="Insufficient role")
+    try:
+        return run_hawkpeek_sequential(
+            checkpoints=[cp.model_dump() for cp in payload.checkpoints],
+            planned_total_per_arm=payload.planned_total_per_arm,
+            alpha=payload.alpha,
+            prior_tau_sq=payload.prior_tau_sq,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/bandit-allocation")
+def evaluate_bandit_allocation(
+    payload: BanditAllocationRequest,
+    principal: Principal = Depends(get_principal),
+):
+    """Compute SRM-safe Thompson Sampling + UCB1-Tuned adaptive variant allocation."""
+    if principal.role not in {"owner", "admin", "analyst"}:
+        raise HTTPException(status_code=403, detail="Insufficient role")
+    try:
+        return compute_bandit_allocation(
+            arms=[a.model_dump() for a in payload.arms],
+            min_guardrail_floor=payload.min_guardrail_floor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/marketing-attribution")
+def evaluate_marketing_attribution(
+    payload: MarketingAttributionRequest,
+    principal: Principal = Depends(get_principal),
+):
+    """Compute hybrid Markov Removal Effect + Shapley marketing attribution."""
+    if principal.role not in {"owner", "admin", "analyst"}:
+        raise HTTPException(status_code=403, detail="Insufficient role")
+    try:
+        return compute_markov_shapley_attribution(
+            journeys=[j.model_dump() for j in payload.journeys],
+            markov_blend_lambda=payload.markov_blend_lambda,
+            channel_reliability_weights=payload.channel_reliability_weights,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

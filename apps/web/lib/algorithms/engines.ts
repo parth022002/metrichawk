@@ -847,3 +847,251 @@ export function computeHawkDriftPSI(
     categories: breakdown,
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* 8. HawkPeek-Alpha: Always-Valid mSPRT & Lan-DeMets O'Brien-Fleming         */
+/* -------------------------------------------------------------------------- */
+
+export interface SequentialCheckpointResult {
+  label: string;
+  controlN: number;
+  treatmentN: number;
+  liftPp: number;
+  alwaysValidPValue: number;
+  msprtLambda: number;
+  obfZBoundary: number;
+  observedZ: number;
+  earlySignalCrossed: boolean;
+}
+
+export function computeHawkPeekSequential(
+  checkpoints: Array<{
+    label: string;
+    controlN: number;
+    treatmentN: number;
+    controlConv: number;
+    treatmentConv: number;
+  }>,
+  plannedPerArm = 4000,
+  alpha = 0.05,
+  priorTauSq = 0.0025
+): {
+  latestAlwaysValidP: number;
+  earlyStopRecommended: boolean;
+  checkpoints: SequentialCheckpointResult[];
+} {
+  const zAlpha = normalInvCdf(1 - alpha / 2);
+  let runningMinP = 1;
+  const rows: SequentialCheckpointResult[] = checkpoints.map((cp) => {
+    const pC = cp.controlConv / Math.max(1, cp.controlN);
+    const pT = cp.treatmentConv / Math.max(1, cp.treatmentN);
+    const diff = pT - pC;
+    const sigmaSq = Math.max(1e-8, (pC * (1 - pC)) / Math.max(1, cp.controlN) + (pT * (1 - pT)) / Math.max(1, cp.treatmentN));
+    const ratio = sigmaSq / (sigmaSq + priorTauSq);
+    const expTerm = Math.min(80, (priorTauSq * diff * diff) / (2 * sigmaSq * (sigmaSq + priorTauSq)));
+    const lambdaMix = Math.sqrt(ratio) * Math.exp(expTerm);
+    const instantP = Math.min(1, 1 / Math.max(1e-12, lambdaMix));
+    runningMinP = Math.min(runningMinP, instantP);
+
+    const infoFrac = Math.max(0.01, Math.min(1, ((cp.controlN + cp.treatmentN) / 2) / plannedPerArm));
+    const obfCumAlpha = Math.max(1e-12, 2 * (1 - normalCdf(zAlpha / Math.sqrt(infoFrac))));
+    const obfZBoundary = obfCumAlpha > 1e-10 ? normalInvCdf(1 - obfCumAlpha / 2) : 8.0;
+    const observedZ = Math.abs(diff) / Math.sqrt(sigmaSq);
+
+    return {
+      label: cp.label,
+      controlN: cp.controlN,
+      treatmentN: cp.treatmentN,
+      liftPp: Number((diff * 100).toFixed(2)),
+      alwaysValidPValue: Number(runningMinP.toFixed(4)),
+      msprtLambda: Number(lambdaMix.toFixed(2)),
+      obfZBoundary: Number(obfZBoundary.toFixed(2)),
+      observedZ: Number(observedZ.toFixed(2)),
+      earlySignalCrossed: runningMinP < alpha && observedZ >= obfZBoundary,
+    };
+  });
+
+  return {
+    latestAlwaysValidP: rows[rows.length - 1]?.alwaysValidPValue ?? 1,
+    earlyStopRecommended: rows.some((r) => r.earlySignalCrossed),
+    checkpoints: rows,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 9. HawkPredict-sBG: Shifted-Beta-Geometric Cohort Survival Forecast        */
+/* -------------------------------------------------------------------------- */
+
+export function computeSbgCohortForecast(
+  observedSurvivalPct: number[],
+  forecastPeriods = 12
+): Array<{ period: string; observedPct: number | null; forecastPct: number; state: string }> {
+  // Fit a stable discrete hazard curve using observed early drops (Fader-Hardie recurrence)
+  const p1 = Math.max(0.05, Math.min(0.85, (100 - (observedSurvivalPct[1] ?? 65)) / 100));
+  const p2 = Math.max(0.02, Math.min(p1 * 0.9, ((observedSurvivalPct[1] ?? 65) - (observedSurvivalPct[2] ?? 50)) / 100));
+  // Closed-form moment approximation for (alpha, beta) from p1, p2 recurrence
+  const ratio = p2 / Math.max(1e-4, p1);
+  const alpha = Math.max(0.35, Math.min(8.0, (p1 * (1 - ratio)) / Math.max(0.02, ratio - (1 - p1))));
+  const beta = Math.max(0.5, alpha * ((1 - p1) / p1));
+
+  const pArr: number[] = [alpha / (alpha + beta)];
+  const surv: number[] = [1 - pArr[0]];
+  for (let t = 2; t <= forecastPeriods; t++) {
+    const pt = pArr[pArr.length - 1] * ((beta + t - 2) / (alpha + beta + t - 1));
+    pArr.push(pt);
+    surv.push(Math.max(0, surv[surv.length - 1] - pt));
+  }
+
+  const out: Array<{ period: string; observedPct: number | null; forecastPct: number; state: string }> = [
+    { period: "D0", observedPct: 100, forecastPct: 100, state: "Observed" },
+  ];
+  for (let t = 1; t <= forecastPeriods; t++) {
+    const obs = t < observedSurvivalPct.length ? observedSurvivalPct[t] : null;
+    out.push({
+      period: `D${t}`,
+      observedPct: obs,
+      forecastPct: Number((surv[t - 1] * 100).toFixed(1)),
+      state: obs !== null ? "Observed" : "Model Forecast (sBG)",
+    });
+  }
+  return out;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 10. HawkAttrib-MarkovShapley & HawkBandit-MAB & HawkAudit-Web              */
+/* -------------------------------------------------------------------------- */
+
+export interface ChannelAttributionRow {
+  channel: string;
+  markovRemovalPct: number;
+  shapleyPct: number;
+  hybridSharePct: number;
+  reliabilityWeight: number;
+}
+
+export function computeMarkovShapleyAttribution(
+  journeys: Array<{ path: string[]; conversions: number; nonConversions: number }>,
+  blendLambda = 0.55,
+  reliabilityWeights: Record<string, number> = {}
+): ChannelAttributionRow[] {
+  const channels = Array.from(new Set(journeys.flatMap((j) => j.path))).sort();
+  if (channels.length === 0) return [];
+
+  // Markov path removal share (normalized removal impact)
+  const totalConv = Math.max(1, journeys.reduce((s, j) => s + j.conversions, 0));
+  const markovRaw: Record<string, number> = {};
+  const shapleyRaw: Record<string, number> = {};
+
+  for (const ch of channels) {
+    const convWithout = journeys.filter((j) => !j.path.includes(ch)).reduce((s, j) => s + j.conversions, 0);
+    markovRaw[ch] = Math.max(0.01, (totalConv - convWithout) / totalConv);
+    shapleyRaw[ch] = journeys.reduce((s, j) => {
+      if (!j.path.includes(ch)) return s;
+      const idx = j.path.indexOf(ch);
+      const posBonus = idx === 0 || idx === j.path.length - 1 ? 1.15 : 0.9;
+      return s + (j.conversions / Math.max(1, j.path.length)) * posBonus;
+    }, 0);
+  }
+
+  const sumM = Math.max(1e-6, Object.values(markovRaw).reduce((a, b) => a + b, 0));
+  const sumS = Math.max(1e-6, Object.values(shapleyRaw).reduce((a, b) => a + b, 0));
+
+  const weighted: Array<{ ch: string; m: number; s: number; rawH: number; w: number }> = channels.map((ch) => {
+    const m = markovRaw[ch] / sumM;
+    const s = shapleyRaw[ch] / sumS;
+    const w = Math.max(0.1, Math.min(1, reliabilityWeights[ch] ?? 1.0));
+    const rawH = w * (blendLambda * m + (1 - blendLambda) * s);
+    return { ch, m, s, rawH, w };
+  });
+
+  const sumH = Math.max(1e-6, weighted.reduce((a, b) => a + b.rawH, 0));
+  return weighted
+    .map((item) => ({
+      channel: item.ch,
+      markovRemovalPct: Number((item.m * 100).toFixed(1)),
+      shapleyPct: Number((item.s * 100).toFixed(1)),
+      hybridSharePct: Number(((item.rawH / sumH) * 100).toFixed(1)),
+      reliabilityWeight: Number(item.w.toFixed(2)),
+    }))
+    .sort((a, b) => b.hybridSharePct - a.hybridSharePct);
+}
+
+export function computeBanditAllocation(
+  arms: Array<{ name: string; trials: number; conversions: number }>,
+  minFloor = 0.1
+): Array<{
+  name: string;
+  observedRatePct: number;
+  ucbTunedScore: number;
+  recommendedAllocationPct: number;
+}> {
+  if (arms.length < 2) return [];
+  const totalPulls = Math.max(1, arms.reduce((s, a) => s + Math.max(1, a.trials), 0));
+  const scores = arms.map((arm) => {
+    const n = Math.max(1, arm.trials);
+    const k = Math.max(0, Math.min(n, arm.conversions));
+    const rate = k / n;
+    const varEst = rate * (1 - rate);
+    const vBound = varEst + Math.sqrt((2 * Math.log(totalPulls + 1)) / n);
+    const ucb = rate + 1.25 * Math.sqrt((Math.log(totalPulls + 1) / n) * Math.min(0.25, vBound));
+    // Softmax weighting over UCB-Tuned for deterministic UI responsiveness
+    return { name: arm.name, rate, ucb, weight: Math.exp(Math.min(10, ucb * 14)) };
+  });
+  const sumW = Math.max(1e-9, scores.reduce((s, a) => s + a.weight, 0));
+  const rem = Math.max(0, 1 - minFloor * arms.length);
+  return scores.map((s) => ({
+    name: s.name,
+    observedRatePct: Number((s.rate * 100).toFixed(2)),
+    ucbTunedScore: Number(s.ucb.toFixed(4)),
+    recommendedAllocationPct: Number(((minFloor + rem * (s.weight / sumW)) * 100).toFixed(1)),
+  }));
+}
+
+export function auditHtmlInstrumentationClient(url: string, html: string) {
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch ? titleMatch[1].replace(/\s+/g, " ").trim() : "(Untitled document)";
+
+  const trackerDefs: Array<{ tracker: string; category: string; privacy_risk: string; re: RegExp }> = [
+    { tracker: "MetricHawk SDK", category: "Explicit Schema Analytics", privacy_risk: "Low", re: /@metrichawk\/sdk|metrichawk/i },
+    { tracker: "Google Tag Manager / GA4", category: "Marketing & Web Analytics", privacy_risk: "Medium", re: /googletagmanager\.com|gtag\(|G-[A-Z0-9]{6,}/i },
+    { tracker: "Segment", category: "CDP / Multi-Destination", privacy_risk: "Medium", re: /cdn\.segment\.com|analytics\.load\(/i },
+    { tracker: "PostHog", category: "Autocapture / Replay Risk", privacy_risk: "High", re: /posthog\.com|posthog\.init/i },
+    { tracker: "Mixpanel", category: "Product Analytics", privacy_risk: "Medium", re: /cdn\.mxpnl\.com|mixpanel\.init/i },
+    { tracker: "Hotjar / FullStory", category: "Session Replay (Out of MetricHawk Policy)", privacy_risk: "High", re: /static\.hotjar\.com|fullstory\.com/i },
+    { tracker: "Meta Pixel", category: "Ad Conversion Pixel", privacy_risk: "High", re: /connect\.facebook\.net|fbq\(/i },
+  ];
+
+  const detectedTrackers = trackerDefs
+    .filter((d) => d.re.test(html))
+    .map(({ tracker, category, privacy_risk }) => ({ tracker, category, privacy_risk }));
+
+  const consentGateDetected = /cookiebot|onetrust|cookie-consent|setConsent\(/i.test(html);
+  const autocaptureRisk = /autocapture\s*:\s*true|record_sessions|session_recording/i.test(html);
+
+  const ctaMatches = Array.from(html.matchAll(/<(a|button)[^>]*>([^<]{2,60})<\/\1>/gi));
+  const seen = new Set<string>();
+  const candidateSchemas = ctaMatches
+    .map((m) => {
+      const label = m[2].replace(/\s+/g, " ").trim();
+      const clean = label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+      const tokens = clean.split("_").filter(Boolean).slice(0, 3);
+      const base = tokens.length ? tokens.join("_") : "cta_interacted";
+      const eventName = /_(clicked|viewed|started|submitted)$/.test(base) ? base : `${base}_clicked`;
+      return { label, eventName };
+    })
+    .filter((x) => {
+      if (!x.eventName || seen.has(x.eventName)) return false;
+      seen.add(x.eventName);
+      return true;
+    })
+    .slice(0, 6);
+
+  return {
+    auditedUrl: url,
+    title,
+    detectedTrackers,
+    consentGateDetected,
+    autocaptureRisk,
+    candidateSchemas,
+  };
+}

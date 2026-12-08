@@ -20,6 +20,7 @@ from metrichawk.events.schemas import FORBIDDEN_PROPERTY_NAMES
 from metrichawk.governance.auth import Principal, get_principal
 from metrichawk.quality.hawkdrift import compute_hawkdrift_psi
 from metrichawk.quality.hawktrace import compute_schema_diff, evaluate_blast_radius
+from metrichawk.quality.webaudit import audit_html_instrumentation, fetch_and_audit_public_url
 
 router = APIRouter(prefix="/api/v1/instrumentation", tags=["instrumentation"])
 
@@ -406,3 +407,29 @@ def analyze_property_drift(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class AuditSiteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: str = Field(min_length=8, max_length=512)
+    html_snapshot: str | None = Field(default=None, max_length=1_500_000)
+
+
+@router.post("/audit-site")
+def audit_public_site_instrumentation(
+    payload: AuditSiteRequest,
+    principal: Principal = Depends(get_principal),
+):
+    """HawkAudit-Web: SSRF-safe public site scraper & instrumentation schema synthesizer."""
+    if principal.role not in {"owner", "admin", "analyst"}:
+        raise HTTPException(status_code=403, detail="Insufficient role")
+    try:
+        if payload.html_snapshot is not None:
+            from metrichawk.quality.webaudit import validate_public_http_url
+            safe_url = validate_public_http_url(payload.url, resolve_dns=False)
+            return audit_html_instrumentation(url=safe_url, html=payload.html_snapshot)
+        return fetch_and_audit_public_url(payload.url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Public site audit failed: {exc}") from exc

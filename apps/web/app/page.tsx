@@ -413,7 +413,7 @@ export default function LandingPage() {
                 </div>
               </div>
               <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0753BE]">
-                Open CUPED diagnostics <ArrowRight size={13} aria-hidden="true" />
+                Open CUPED &amp; mSPRT diagnostics <ArrowRight size={13} aria-hidden="true" />
               </span>
             </Link>
 
@@ -534,10 +534,10 @@ export default function LandingPage() {
                 Explore SDK &amp; architecture <ArrowRight size={14} aria-hidden="true" />
               </Link>
               <Link
-                href="/app/integrations"
+                href="/app/intelligence"
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#D0D5DD] bg-white px-4 py-2.5 text-xs font-semibold text-[#061125] transition hover:bg-[#F7F9FC]"
               >
-                Generate write key
+                Try ML &amp; Web Audit Lab
               </Link>
             </div>
           </div>

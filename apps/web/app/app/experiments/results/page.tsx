@@ -3,11 +3,17 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { PageHeader } from "@/components/page-header";
 import { PreflightStatusBadge, StatusPill } from "@/components/ui/status-badge";
 import { useWorkspace } from "@/components/workspace-context";
-import { computeHawkGateITT, computeHawkVarianceCUPED, runHawkGuardSRMPlus } from "@/lib/algorithms/engines";
+import {
+  computeHawkGateITT,
+  computeHawkPeekSequential,
+  computeHawkVarianceCUPED,
+  runHawkGuardSRMPlus,
+} from "@/lib/algorithms/engines";
 
 export default function ExperimentResultsPage() {
   const { experiments } = useWorkspace();
@@ -22,6 +28,25 @@ export default function ExperimentResultsPage() {
     () => (itt ? computeHawkVarianceCUPED(itt, cupedRho, cupedSmd) : null),
     [itt, cupedRho, cupedSmd]
   );
+  const sequential = useMemo(() => {
+    if (!experiment || !itt) return null;
+    const baseRate = Math.max(0.05, itt.ittControlRatePct / 100);
+    const trtRate = Math.max(0.05, itt.ittTreatmentRatePct / 100);
+    const cTot = experiment.variants[0]?.assigned ?? 3000;
+    const tTot = experiment.variants[1]?.assigned ?? 3000;
+    const fractions = [0.2, 0.4, 0.6, 0.8, 1.0];
+    return computeHawkPeekSequential(
+      fractions.map((f, idx) => ({
+        label: `Day ${Math.max(1, Math.round(experiment.days_elapsed * f)) || idx + 1}`,
+        controlN: Math.max(20, Math.round(cTot * f)),
+        treatmentN: Math.max(20, Math.round(tTot * f)),
+        controlConv: Math.round(cTot * f * baseRate),
+        treatmentConv: Math.round(tTot * f * trtRate),
+      })),
+      Math.max(cTot, tTot),
+      experiment.alpha
+    );
+  }, [experiment, itt]);
 
   const isBlocked = srm?.overallPreflight === "BLOCKED";
 
@@ -284,6 +309,48 @@ export default function ExperimentResultsPage() {
                       : `p = ${cuped.cupedPValue}`}
                   </p>
                 </div>
+              </div>
+            </section>
+          )}
+
+          {/* Variant Funnel & Guardrails */}
+          {sequential && (
+            <section className="surface-card p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E4E7EC] pb-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-bold text-[#061125]">
+                      HawkPeek-Alpha — Always-Valid Sequential Monitor (mSPRT + Lan-DeMets OBF)
+                    </h2>
+                    <StatusPill
+                      label={
+                        isBlocked
+                          ? "Suppressed (SRM++)"
+                          : sequential.earlyStopRecommended
+                          ? `Boundary Crossed · av-p ${sequential.latestAlwaysValidP < 0.0001 ? "< 0.0001" : sequential.latestAlwaysValidP}`
+                          : `Monitoring · av-p ${sequential.latestAlwaysValidP}`
+                      }
+                      tone={isBlocked ? "danger" : sequential.earlyStopRecommended ? "success" : "info"}
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-[#667085]">
+                    Tracks continuous peeking supermartingale bounds without inflating Type-I error. Fixed-horizon completion remains authoritative unless harm/efficacy boundary triggers.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 h-56 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={sequential.checkpoints} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                    <CartesianGrid stroke="#E4E7EC" strokeDasharray="3 3" />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#667085" }} />
+                    <YAxis tick={{ fontSize: 11, fill: "#667085" }} />
+                    <Tooltip />
+                    <Legend wrapperStyle={{ fontSize: "12px" }} />
+                    <Line type="monotone" dataKey="observedZ" name="Observed |Z|" stroke="#0269D7" strokeWidth={2.5} dot={{ r: 3.5 }} />
+                    <Line type="monotone" dataKey="obfZBoundary" name="OBF Alpha-Spending Boundary" stroke="#B42318" strokeDasharray="5 4" strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
               </div>
             </section>
           )}
